@@ -1,14 +1,20 @@
 Fold `name[options]` inside code blocks into a clickable tag — expand it when you need the details, or switch to a hover popup that lists every option with its comment.
 
-## 3.4.2 变更
+## 3.6.2 变更
 
-- 标注为**仅桌面端**（`isDesktopOnly: true`）。插件本身没有用到桌面专属 API，但没有在移动端实测过，
-  与其对外声称支持、让用户踩坑，不如先如实标注。将来实测通过后改回 `false` 即可。
+自 3.4.2 以来：
 
-## 3.4.1 变更
+- **界面语言可设置**：设置页新增「界面语言」，可选跟随 Obsidian / 中文 / English。
+- **标签右键可复制**：「复制标签名」「复制完整表达式」——标签文字无法拖选，此前只能从编辑弹窗里绕。
+- **两个批量命令**：`展开本篇全部折叠`、`收起本篇全部折叠`，只在你当前笔记里确有可切换的折叠时出现。
+- **「记住展开状态」默认开启**：展开状态写进 `data.json`，重开笔记仍是展开的；可在设置里关闭。
+- **修复**：笔记里两个内容完全相同的代码块，第二个此前在阅读视图永远不折叠。
+- **修复**：阅读视图的悬浮面板此前会在每次重渲染后残留一份，连 window 监听一起累积。
+- **修复**：`options` 模式在编辑视图里点击标签毫无反应，现在与阅读视图一致：单击展开原文。
+- **修复**：折叠总览删除记录时只处理当前分屏，左右分屏的另一边装饰不消失。
+- `minAppVersion` 上调至 **1.4.0**（样式用了 `color-mix()`）。
 
-- 插件显示名改为 **Code Block Parameter Fold**，`description` 改为英文，为提交社区列表做准备。
-- `id`（`code-block-context-fold`）保持不变，已装实例、设置和折叠记录都不受影响；界面文案仍跟随 Obsidian 的语言。
+更早的变更见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 两种显示方式
 
@@ -32,14 +38,14 @@ Fold `name[options]` inside code blocks into a clickable tag — expand it when 
 
 1. 在一个代码块里选中完整的 `参数[内容]`（支持多行、支持嵌套方括号），右键折叠。
 2. 想批量录入选项：右键 → 插入参数选项，填名称、逐个加「选项 + 注释」，保存。
-3. 在标签上右键可以切换显示方式、编辑选项、展开或取消折叠。
+3. 在标签上右键可以切换显示方式、编辑选项、展开或取消折叠、复制标签名。
 4. 折叠多了想盘点：命令面板 → 打开折叠总览（支持搜索）。
 
 折叠位置会记在插件数据里，重开笔记自动恢复；笔记重命名时记录跟着迁移。
 
 ## 安装
 
-1. 下载 `manifest.json`、`main.js`、`styles.css`（或 `code-block-context-fold-3.4.1.zip` 解压）。
+1. 下载 `manifest.json`、`main.js`、`styles.css`（或 `code-block-context-fold-3.6.2.zip` 解压）。
 2. 放到 `<你的库>/.obsidian/plugins/code-block-context-fold/`，三个文件平铺，不要多套一层文件夹。
 3. 设置 → 第三方插件 → 关闭安全模式 → 刷新 → 启用 **Code Block Parameter Fold**。
 
@@ -51,6 +57,7 @@ Fold `name[options]` inside code blocks into a clickable tag — expand it when 
 - 两个内容完全相同的代码块会被按出现顺序各自对应。
 - 方括号 `[ ]` 不能出现在参数名、选项名或注释里。
 - 同一段文本出现多次且锚点无法区分时，会放弃恢复而不是猜位置。
+- 仅桌面端（`isDesktopOnly: true`）：未在移动端实测过，故不声称支持。
 
 ## 许可证
 
