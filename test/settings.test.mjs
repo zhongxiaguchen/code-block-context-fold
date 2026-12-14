@@ -11,7 +11,7 @@ test("设置缺省时回落到默认值", () => {
 		defaultDisplayMode: "standard",
 		readingView: true,
 		language: "auto",
-		rememberExpanded: false,
+		rememberExpanded: true,
 	});
 	assert.deepEqual(normalizeSettings(null), { ...DEFAULT_SETTINGS });
 });
@@ -25,10 +25,10 @@ test("非法值被纠正，合法值被保留", () => {
 	assert.equal(normalizeSettings({ language: "en" }).language, "en");
 	assert.equal(normalizeSettings({ language: "ja" }).language, "auto");
 	assert.equal(normalizeSettings({ language: "" }).language, "auto");
-	// 只有明确的 true 才开启，避免旧数据里的字符串 "true" 或 1 被当成开启
-	assert.equal(normalizeSettings({ rememberExpanded: true }).rememberExpanded, true);
-	assert.equal(normalizeSettings({ rememberExpanded: "true" }).rememberExpanded, false);
-	assert.equal(normalizeSettings({ rememberExpanded: 1 }).rememberExpanded, false);
+	// 只有明确的 false 才关闭：老数据没有这个字段，按默认开启处理
+	assert.equal(normalizeSettings({ rememberExpanded: false }).rememberExpanded, false);
+	assert.equal(normalizeSettings({ defaultDisplayMode: "options" }).rememberExpanded, true);
+	assert.equal(normalizeSettings({ rememberExpanded: "false" }).rememberExpanded, true);
 });
 
 test("标签取锚点里的记录，缺失时从表达式推导", () => {

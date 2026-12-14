@@ -7,7 +7,7 @@ const DEFAULT_SETTINGS = Object.freeze({
 	defaultDisplayMode: "standard",
 	readingView: true,
 	language: "auto",
-	rememberExpanded: false,
+	rememberExpanded: true,
 });
 
 /** 界面语言：跟随 Obsidian，或固定为中文 / 英文。 */
@@ -19,7 +19,8 @@ function normalizeSettings(raw) {
 		defaultDisplayMode: source.defaultDisplayMode === "options" ? "options" : "standard",
 		readingView: source.readingView !== false,
 		language: LANGUAGES.includes(source.language) ? source.language : "auto",
-		rememberExpanded: source.rememberExpanded === true,
+		// 默认开启：只有明确关掉才不记忆。老数据没有这个字段，也按开启处理。
+		rememberExpanded: source.rememberExpanded !== false,
 	};
 }
 
