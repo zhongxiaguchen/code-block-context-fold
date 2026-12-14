@@ -6,7 +6,6 @@
 
 const MESSAGES = {
 	en: {
-		"plugin.name": "Code Block Parameter Fold",
 		"menu.insertOptions": "Insert parameter options…",
 		"menu.editOptions": "Edit parameter options…",
 		"menu.expand": "Expand",
@@ -104,7 +103,6 @@ const MESSAGES = {
 	},
 
 	zh: {
-		"plugin.name": "代码块参数折叠",
 		"menu.insertOptions": "插入参数选项…",
 		"menu.editOptions": "编辑参数选项…",
 		"menu.expand": "展开参数内容",

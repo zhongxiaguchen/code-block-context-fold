@@ -18,7 +18,6 @@ __modules["./src/i18n/strings.js"] = function (module, exports, __require) {
 
 const MESSAGES = {
 	en: {
-		"plugin.name": "Code Block Parameter Fold",
 		"menu.insertOptions": "Insert parameter options…",
 		"menu.editOptions": "Edit parameter options…",
 		"menu.expand": "Expand",
@@ -116,7 +115,6 @@ const MESSAGES = {
 	},
 
 	zh: {
-		"plugin.name": "代码块参数折叠",
 		"menu.insertOptions": "插入参数选项…",
 		"menu.editOptions": "编辑参数选项…",
 		"menu.expand": "展开参数内容",
@@ -457,6 +455,19 @@ function showPanel(owner, region) {
 	panel.style.top = `${Math.max(8, rect.bottom + panelRect.height + 8 > window.innerHeight ? rect.top - panelRect.height - 6 : rect.bottom + 6)}px`;
 }
 
+/**
+ * 插件卸载时调用：收掉挂在 body 上的面板，并摘掉 window 监听器。
+ * 面板是模块级单例，不主动撤销的话，卸载后它仍会留在 DOM 里，
+ * 那两个 window 监听也会一直指着已经作废的模块实例。
+ */
+function teardownOptionsPopup() {
+	closePanel();
+	if (!panelElement) return;
+	window.removeEventListener("resize", closePanel);
+	window.removeEventListener("scroll", onWindowScroll, true);
+	panelElement = null;
+}
+
 function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: region.label }) } = {}) {
 	const root = document.createElement("span");
 	root.className = "inline-code-fold-options";
@@ -483,7 +494,7 @@ function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: 
 	return root;
 }
 
-module.exports = { createOptionsElement };
+module.exports = { createOptionsElement, teardownOptionsPopup };
 };
 __modules["./src/ui/options-widget.js"] = function (module, exports, __require) {
 const { WidgetType } = require("@codemirror/view");
@@ -1645,7 +1656,6 @@ class FoldSettingsTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.language = value;
 						applyLanguageSetting(value);
-						this.plugin.applyLocalizedName();
 						await this.plugin.saveSettings();
 						// 立刻按新语言重画本页，让改动当场可见；命令与功能区名称要重载后才更新。
 						this.display();
@@ -2025,6 +2035,7 @@ const { createRegionId } = __require("./src/util/id.js");
 const { ParameterSetupModal } = __require("./src/ui/setup-modal.js");
 const FoldSettingsTab = __require("./src/ui/settings-tab.js");
 const FoldOverviewModal = __require("./src/ui/overview-modal.js");
+const { teardownOptionsPopup } = __require("./src/ui/options-dom.js");
 const { normalizeSettings } = __require("./src/settings/defaults.js");
 const { t, applyLanguageSetting } = __require("./src/i18n/index.js");
 const { applyReadingRegions } = __require("./src/reading/render.js");
@@ -2171,7 +2182,6 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		this.settings = normalizeSettings(this.savedData.settings);
 		// 界面语言必须在任何 t() 之前定下来：下面的功能区、命令名都只算一次。
 		applyLanguageSetting(this.settings.language);
-		this.applyLocalizedName();
 		this.addSettingTab(new FoldSettingsTab(this.app, this));
 		this.addRibbonIcon("list", t("ribbon.overview"), () => {
 			new FoldOverviewModal(this.app, this).open();
@@ -2387,20 +2397,6 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		return entry;
 	}
 
-	/**
-	 * 插件在设置侧栏里的名字来自 manifest.json 的静态 name，Obsidian 没有 i18n 钩子，
-	 * 只能按当前语言覆写内存里的清单名称。未文档化：重载后重新应用；若 Obsidian 某次
-	 * 改成渲染时另取一份副本，这里就会失效，届时把 manifest.name 直接改成中文名即可。
-	 */
-	applyLocalizedName() {
-		const name = t("plugin.name");
-		if (!name) return;
-		if (this.manifest) this.manifest.name = name;
-		const manifests = this.app?.plugins?.manifests;
-		const id = this.manifest?.id;
-		if (id && manifests?.[id]) manifests[id].name = name;
-	}
-
 	async saveSettings() {
 		this.savedData.settings = this.settings;
 		await this.saveData(this.savedData);
@@ -2453,6 +2449,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 
 	onunload() {
 		if (getActivePlugin() === this) setActivePlugin(null);
+		teardownOptionsPopup();
 	}
 
 	async saveRegion(editor, region) {

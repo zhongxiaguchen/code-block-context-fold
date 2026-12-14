@@ -2,6 +2,18 @@
 
 本项目使用 [语义化版本](https://semver.org/lang/zh-CN/)，版本号与 `manifest.json` 保持一致。
 
+## 3.6.2
+
+为提交社区目录做准备，三处都不改变功能：
+
+- 移除 `applyLocalizedName()`。它改写 `this.manifest.name` 和 `app.plugins.manifests[id].name`，
+  属于未文档化内部结构；上架后商店列表读的是静态 `manifest.json`，改内存只会让
+  「商店里叫 A、应用里叫 B」。名字现在只由 `manifest.json` 决定。
+- `onunload` 调用 `teardownOptionsPopup()`：卸载时收掉挂在 `body` 上的悬浮面板，
+  并摘掉 `window` 的 `resize`/`scroll` 监听，符合「卸载时释放资源」的评审要求。
+- `release.yml` 里去掉 `--test-isolation=none`，与 `package.json`、`release.mjs` 保持一致。
+  这个选项本机 Node 22.23.4 不支持，之前只改了后两处，漏了 CI。
+
 ## 3.6.1
 
 - 「记住展开状态」默认值改为**开启**，与 3.6.0 之前的实际行为一致。老数据的 `settings`

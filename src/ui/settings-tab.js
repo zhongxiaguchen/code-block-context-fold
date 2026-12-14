@@ -70,7 +70,6 @@ class FoldSettingsTab extends PluginSettingTab {
 					.onChange(async (value) => {
 						this.plugin.settings.language = value;
 						applyLanguageSetting(value);
-						this.plugin.applyLocalizedName();
 						await this.plugin.saveSettings();
 						// 立刻按新语言重画本页，让改动当场可见；命令与功能区名称要重载后才更新。
 						this.display();

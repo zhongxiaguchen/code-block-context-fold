@@ -118,6 +118,19 @@ function showPanel(owner, region) {
 	panel.style.top = `${Math.max(8, rect.bottom + panelRect.height + 8 > window.innerHeight ? rect.top - panelRect.height - 6 : rect.bottom + 6)}px`;
 }
 
+/**
+ * 插件卸载时调用：收掉挂在 body 上的面板，并摘掉 window 监听器。
+ * 面板是模块级单例，不主动撤销的话，卸载后它仍会留在 DOM 里，
+ * 那两个 window 监听也会一直指着已经作废的模块实例。
+ */
+function teardownOptionsPopup() {
+	closePanel();
+	if (!panelElement) return;
+	window.removeEventListener("resize", closePanel);
+	window.removeEventListener("scroll", onWindowScroll, true);
+	panelElement = null;
+}
+
 function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: region.label }) } = {}) {
 	const root = document.createElement("span");
 	root.className = "inline-code-fold-options";
@@ -144,4 +157,4 @@ function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: 
 	return root;
 }
 
-module.exports = { createOptionsElement };
+module.exports = { createOptionsElement, teardownOptionsPopup };

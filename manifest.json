@@ -1,7 +1,7 @@
 {
   "id": "code-block-context-fold",
   "name": "Code Block Parameter Fold",
-  "version": "3.6.1",
+  "version": "3.6.2",
   "minAppVersion": "1.4.0",
   "description": "Fold name[options] inside code blocks into a clickable tag, or show the options and comments in a hover popup.",
   "author": "Zonvon",

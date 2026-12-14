@@ -19,6 +19,7 @@ const { createRegionId } = require("./util/id");
 const { ParameterSetupModal } = require("./ui/setup-modal");
 const FoldSettingsTab = require("./ui/settings-tab");
 const FoldOverviewModal = require("./ui/overview-modal");
+const { teardownOptionsPopup } = require("./ui/options-dom");
 const { normalizeSettings } = require("./settings/defaults");
 const { t, applyLanguageSetting } = require("./i18n");
 const { applyReadingRegions } = require("./reading/render");
@@ -165,7 +166,6 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		this.settings = normalizeSettings(this.savedData.settings);
 		// 界面语言必须在任何 t() 之前定下来：下面的功能区、命令名都只算一次。
 		applyLanguageSetting(this.settings.language);
-		this.applyLocalizedName();
 		this.addSettingTab(new FoldSettingsTab(this.app, this));
 		this.addRibbonIcon("list", t("ribbon.overview"), () => {
 			new FoldOverviewModal(this.app, this).open();
@@ -381,20 +381,6 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		return entry;
 	}
 
-	/**
-	 * 插件在设置侧栏里的名字来自 manifest.json 的静态 name，Obsidian 没有 i18n 钩子，
-	 * 只能按当前语言覆写内存里的清单名称。未文档化：重载后重新应用；若 Obsidian 某次
-	 * 改成渲染时另取一份副本，这里就会失效，届时把 manifest.name 直接改成中文名即可。
-	 */
-	applyLocalizedName() {
-		const name = t("plugin.name");
-		if (!name) return;
-		if (this.manifest) this.manifest.name = name;
-		const manifests = this.app?.plugins?.manifests;
-		const id = this.manifest?.id;
-		if (id && manifests?.[id]) manifests[id].name = name;
-	}
-
 	async saveSettings() {
 		this.savedData.settings = this.settings;
 		await this.saveData(this.savedData);
@@ -447,6 +433,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 
 	onunload() {
 		if (getActivePlugin() === this) setActivePlugin(null);
+		teardownOptionsPopup();
 	}
 
 	async saveRegion(editor, region) {

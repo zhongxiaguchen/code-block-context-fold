@@ -27,7 +27,7 @@ jobs:
         run: node scripts/build.mjs
 
       - name: 测试
-        run: node --test --test-isolation=none "test/*.test.mjs"
+        run: node --test "test/*.test.mjs"
 
       - name: 打包
         run: node scripts/release.mjs --skip-tests
