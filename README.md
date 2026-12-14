@@ -8,7 +8,7 @@ details, or switch to a hover popup that lists every option together with its co
 It is built for anything shaped like *a name plus a long list of accepted values*: shader properties,
 engine settings, CLI flags, enum values — as long as you can write it as `name[content]`.
 
-Repository: <https://github.com/zhongxiaguchen/code-block-context-fold>　·　Latest: 3.4.2
+Repository: <https://github.com/zhongxiaguchen/code-block-context-fold>　·　Latest: 3.6.2
 
 ![two display modes](docs/display-modes.svg)
 
@@ -16,11 +16,11 @@ Repository: <https://github.com/zhongxiaguchen/code-block-context-fold>　·　L
 
 - **Plain fold** — `Cull 选项[back/Front/Off]` collapses to an underlined `Cull 选项`; click to expand, click again to collapse.
 - **Options popup** — collapses to a `Cull 选项 ▾` pill; hover to list the options, hover an option to see its comment.
-- **Context menu** — right-click a tag to edit its options, switch display mode, expand/collapse, or remove the fold.
-- **Command palette** — fold the current selection, remove the fold at the cursor, open the fold overview.
+- **Context menu** — right-click a tag to edit its options, switch display mode, expand/collapse, copy the tag name or the full `name[options]`, or remove the fold.
+- **Command palette** — fold the current selection, remove the fold at the cursor, expand or collapse every fold in the note, open the fold overview.
 - **Editing view *and* reading view** — folds survive switching to reading view and exporting to PDF; tags stay clickable there.
 - **Positions stick** — folds are restored when a note is reopened, and they follow the note when you rename it.
-- **Settings and an overview** — pick the default display mode, turn reading-view folding on/off, and browse a searchable list of every fold in the vault.
+- **Settings and an overview** — pick the default display mode, turn reading-view folding on/off, force the UI language, choose whether expanded state is remembered, and browse a searchable list of every fold in the vault.
 - **English and Chinese UI** — follows Obsidian's language setting; other languages fall back to English.
 
 ## Install
@@ -29,7 +29,7 @@ Repository: <https://github.com/zhongxiaguchen/code-block-context-fold>　·　L
 
 1. Download `manifest.json`, `main.js` and `styles.css` from
    [Releases](https://github.com/zhongxiaguchen/code-block-context-fold/releases)
-   (or grab `code-block-context-fold-3.4.2.zip` and unzip it).
+   (or grab `code-block-context-fold-3.6.2.zip` and unzip it).
 2. Create the folder `<your vault>/.obsidian/plugins/code-block-context-fold/`.
 3. Put the three files directly inside it — do not nest them in another folder.
 4. Obsidian → Settings → Community plugins → turn off Safe mode → reload → enable the plugin.
@@ -81,6 +81,8 @@ Settings → Community plugins → this plugin:
 
 - **Default display mode** — which form new folds take. Existing folds can still be switched individually via right-click.
 - **Fold in reading view** — turn it off to keep reading view and PDF export showing the original text.
+- **Language** — follow Obsidian, or force Chinese / English. The settings page redraws immediately; the ribbon tooltip and command names update after a reload.
+- **Remember expanded state** — on by default, so a fold you opened is still open next time. Turn it off to have notes always open collapsed.
 - **Fold overview** — every fold in the vault, grouped by note. Click a note to jump there, delete a single fold, or clean up records pointing at deleted notes. The search box filters by tag, option text, or note name.
 
 The overview is also available from the ribbon icon and from the command palette.
