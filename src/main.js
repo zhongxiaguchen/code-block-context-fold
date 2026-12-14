@@ -19,7 +19,7 @@ const { ParameterSetupModal } = require("./ui/setup-modal");
 const FoldSettingsTab = require("./ui/settings-tab");
 const FoldOverviewModal = require("./ui/overview-modal");
 const { normalizeSettings } = require("./settings/defaults");
-const { t } = require("./i18n");
+const { t, applyLanguageSetting } = require("./i18n");
 const { applyReadingRegions } = require("./reading/render");
 const { createTextSurface, resolveReadingRegions, findRenderedBlock } = require("./reading/source");
 const {
@@ -71,7 +71,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 			const region = {
 				id: existing?.id || createRegionId(),
 				filePath,
-				displayMode: this.settings?.defaultDisplayMode || "options",
+				displayMode: this.settings?.defaultDisplayMode || "standard",
 				label,
 				expression,
 				labelFrom,
@@ -138,6 +138,9 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		);
 		await this.migrateSavedData();
 		this.settings = normalizeSettings(this.savedData.settings);
+		// 界面语言必须在任何 t() 之前定下来：下面的功能区、命令名都只算一次。
+		applyLanguageSetting(this.settings.language);
+		this.applyLocalizedName();
 		this.addSettingTab(new FoldSettingsTab(this.app, this));
 		this.addRibbonIcon("list", t("ribbon.overview"), () => {
 			new FoldOverviewModal(this.app, this).open();
@@ -159,7 +162,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 
 			const used = new Set();
 			for (const code of codes) {
-				const block = findRenderedBlock(source.blocks, source.text, code.textContent);
+				const block = findRenderedBlock(source.blocks, source.text, code.textContent, used);
 				if (!block || used.has(block.index)) continue;
 				used.add(block.index);
 				const forBlock = regions.filter((region) => region.blockIndex === block.index);
@@ -337,6 +340,20 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		return entry;
 	}
 
+	/**
+	 * 插件在设置侧栏里的名字来自 manifest.json 的静态 name，Obsidian 没有 i18n 钩子，
+	 * 只能按当前语言覆写内存里的清单名称。未文档化：重载后重新应用；若 Obsidian 某次
+	 * 改成渲染时另取一份副本，这里就会失效，届时把 manifest.name 直接改成中文名即可。
+	 */
+	applyLocalizedName() {
+		const name = t("plugin.name");
+		if (!name) return;
+		if (this.manifest) this.manifest.name = name;
+		const manifests = this.app?.plugins?.manifests;
+		const id = this.manifest?.id;
+		if (id && manifests?.[id]) manifests[id].name = name;
+	}
+
 	async saveSettings() {
 		this.savedData.settings = this.settings;
 		await this.saveData(this.savedData);
@@ -348,8 +365,13 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 
 		for (const records of Object.values(this.savedData.foldsByFile || {})) {
 			for (const record of records) {
-				const legacyId = !record.id || /^parameter-fold-\d+$/.test(record.id);
-				if (legacyId || seenIds.has(record.id)) {
+				// 历史上 id 只有两种：parameter-fold-<uuid> 和
+				// parameter-fold-<base36 时间戳>-<随机>，都唯一可用。
+				// 旧版用 /^parameter-fold-\d+$/ 判断 legacy，而纯数字格式从未出现过，
+				// 那条分支实际不可达。这里只补「缺失」和「同一文件内重复」两种情况，
+				// 不去改写已有的 base36 id（否则老环境没有 randomUUID 时会每次启动重写一遍）。
+				const missingId = !record.id;
+				if (missingId || seenIds.has(record.id)) {
 					record.id = createRegionId();
 					changed = true;
 				}

@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 const { MESSAGES } = require("../src/i18n/strings.js");
-const { t, setLanguage, detectLanguage } = require("../src/i18n/index.js");
+const { t, setLanguage, detectLanguage, applyLanguageSetting } = require("../src/i18n/index.js");
 
 const placeholders = (text) => [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
 
@@ -54,6 +54,30 @@ test("setLanguage 在两种语言间切换", () => {
 	setLanguage("zh");
 	assert.equal(t("overview.empty"), "还没有任何折叠。");
 	setLanguage("en");
+});
+
+test("applyLanguageSetting：显式指定优先，其余跟随 Obsidian", () => {
+	const original = globalThis.window;
+	try {
+		globalThis.window = { localStorage: { getItem: () => "en-US" } };
+
+		assert.equal(applyLanguageSetting("zh"), "zh");
+		assert.equal(t("overview.empty"), "还没有任何折叠。");
+
+		assert.equal(applyLanguageSetting("en"), "en");
+		assert.equal(t("overview.empty"), "No folds yet.");
+
+		assert.equal(applyLanguageSetting("auto"), "en");
+		assert.equal(applyLanguageSetting(undefined), "en");
+
+		globalThis.window = { localStorage: { getItem: () => "zh" } };
+		assert.equal(applyLanguageSetting("auto"), "zh");
+		assert.equal(t("overview.empty"), "还没有任何折叠。");
+	} finally {
+		if (original === undefined) delete globalThis.window;
+		else globalThis.window = original;
+		setLanguage("en");
+	}
 });
 
 test("detectLanguage 识别 zh 变体，其余退回英文", () => {

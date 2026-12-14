@@ -6,14 +6,19 @@
 const DEFAULT_SETTINGS = Object.freeze({
 	defaultDisplayMode: "standard",
 	readingView: true,
+	language: "auto",
 });
+
+/** 界面语言：跟随 Obsidian，或固定为中文 / 英文。 */
+const LANGUAGES = Object.freeze(["auto", "zh", "en"]);
 
 function normalizeSettings(raw) {
 	const source = raw && typeof raw === "object" ? raw : {};
 	return {
 		defaultDisplayMode: source.defaultDisplayMode === "options" ? "options" : "standard",
 		readingView: source.readingView !== false,
+		language: LANGUAGES.includes(source.language) ? source.language : "auto",
 	};
 }
 
-module.exports = { DEFAULT_SETTINGS, normalizeSettings };
+module.exports = { DEFAULT_SETTINGS, LANGUAGES, normalizeSettings };

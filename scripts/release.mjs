@@ -52,7 +52,6 @@ if (!skipTests) {
 			process.execPath,
 			[
 				"--test",
-				"--test-isolation=none",
 				"test/parameters.test.mjs",
 				"test/selection.test.mjs",
 				"test/text-range.test.mjs",

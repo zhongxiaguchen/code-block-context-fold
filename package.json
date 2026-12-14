@@ -1,6 +1,6 @@
 {
   "name": "code-block-context-fold",
-  "version": "3.4.2",
+  "version": "3.5.0",
   "description": "Fold name[options] inside code blocks into a clickable tag, or show options and comments in a hover popup.",
   "private": true,
   "license": "GPL-3.0-or-later",
@@ -15,7 +15,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "build:esbuild": "node esbuild.config.mjs",
-    "test": "node --test --test-isolation=none \"test/*.test.mjs\"",
+    "test": "node --test \"test/*.test.mjs\"",
     "deploy": "node scripts/deploy.mjs",
     "release": "node scripts/release.mjs"
   },

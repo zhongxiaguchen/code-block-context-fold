@@ -12,6 +12,14 @@
   text-decoration-color: currentColor;
 }
 
+/* 折叠后 Obsidian 会在代码块行首再画一个折叠箭头（折叠态取强调色，所以是紫的）。
+   本插件的标签本身就是点击入口，两个入口并排是重复的，这里只隐藏代码块行内那个，
+   标题、列表、callout 的折叠箭头不受影响。 */
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock .cm-fold-indicator,
+.markdown-source-view.mod-cm6 .cm-line.HyperMD-codeblock .collapse-icon {
+  display: none;
+}
+
 .inline-code-fold-options {
   position: relative;
   display: inline-block;
@@ -47,13 +55,6 @@
   white-space: nowrap;
   max-height: 60vh;
   overflow-y: auto;
-}
-
-.inline-code-fold-options:hover > .inline-code-fold-options-panel,
-.inline-code-fold-options:focus-within > .inline-code-fold-options-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
 }
 
 .inline-code-fold-option {

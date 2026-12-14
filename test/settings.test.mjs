@@ -10,6 +10,7 @@ test("设置缺省时回落到默认值", () => {
 	assert.deepEqual(normalizeSettings(undefined), {
 		defaultDisplayMode: "standard",
 		readingView: true,
+		language: "auto",
 	});
 	assert.deepEqual(normalizeSettings(null), { ...DEFAULT_SETTINGS });
 });
@@ -19,6 +20,10 @@ test("非法值被纠正，合法值被保留", () => {
 	assert.equal(normalizeSettings({ defaultDisplayMode: "乱填" }).defaultDisplayMode, "standard");
 	assert.equal(normalizeSettings({ readingView: false }).readingView, false);
 	assert.equal(normalizeSettings({ readingView: "false" }).readingView, true);
+	assert.equal(normalizeSettings({ language: "zh" }).language, "zh");
+	assert.equal(normalizeSettings({ language: "en" }).language, "en");
+	assert.equal(normalizeSettings({ language: "ja" }).language, "auto");
+	assert.equal(normalizeSettings({ language: "" }).language, "auto");
 });
 
 test("标签取锚点里的记录，缺失时从表达式推导", () => {

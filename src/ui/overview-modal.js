@@ -160,13 +160,21 @@ class FoldOverviewModal extends Modal {
 		});
 	}
 
-	/** 删掉记录的同时，如果这篇笔记正开着，把编辑器里的装饰也摘掉。 */
+	/**
+	 * 删掉记录的同时，把已经打开的编辑器里的装饰也摘掉。
+	 * 同一篇笔记可能在多个分屏里各开一个标签页，所以要遍历所有 markdown leaf，
+	 * 不能只看当前活动的那个。
+	 */
 	detachFromOpenView(path, regionId) {
-		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-		if (!view?.file || view.file.path !== path || !view.editor?.cm) return;
-		const field = view.editor.cm.state.field(parameterFoldField, false);
-		if (!field?.regions.some((region) => region.id === regionId)) return;
-		view.editor.cm.dispatch({ effects: removeRegionEffect.of(regionId) });
+		for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+			const view = leaf.view;
+			if (!(view instanceof MarkdownView) || !view.file || view.file.path !== path) continue;
+			const cm = view.editor?.cm;
+			if (!cm) continue;
+			const field = cm.state.field(parameterFoldField, false);
+			if (!field?.regions.some((region) => region.id === regionId)) continue;
+			cm.dispatch({ effects: removeRegionEffect.of(regionId) });
+		}
 	}
 }
 

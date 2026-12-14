@@ -6,6 +6,7 @@
 
 const MESSAGES = {
 	en: {
+		"plugin.name": "Code Block Parameter Fold",
 		"menu.insertOptions": "Insert parameter options…",
 		"menu.editOptions": "Edit parameter options…",
 		"menu.expand": "Expand",
@@ -29,7 +30,7 @@ const MESSAGES = {
 		"ribbon.overview": "Fold overview",
 
 		"a11y.toggle": "{label}: click to expand or collapse",
-		"a11y.optionsEditor": "{label}: hover for options, right-click to reveal the source",
+		"a11y.optionsEditor": "{label}: hover for options, click to reveal the source",
 		"a11y.optionsReading": "{label}: hover for options, click to reveal the source",
 
 		"options.noComment": "No comment",
@@ -57,6 +58,11 @@ const MESSAGES = {
 		"settings.modeOptions": "Options popup (hover to see the options)",
 		"settings.reading.name": "Also fold in reading view",
 		"settings.reading.desc": "When off, folds only apply in the editor; reading view and PDF export keep the original text.",
+		"settings.language.name": "Interface language",
+		"settings.language.desc": "Follow Obsidian, or pin this plugin to one language. The ribbon tooltip and command names update after a reload.",
+		"settings.languageAuto": "Follow Obsidian",
+		"settings.languageZh": "Chinese",
+		"settings.languageEn": "English",
 		"settings.overview.name": "Fold overview",
 		"settings.overview.desc": "Browse every fold in the vault, jump to its note, and clean up records for deleted notes.",
 		"settings.overview.open": "Open",
@@ -86,6 +92,7 @@ const MESSAGES = {
 	},
 
 	zh: {
+		"plugin.name": "代码块参数折叠",
 		"menu.insertOptions": "插入参数选项…",
 		"menu.editOptions": "编辑参数选项…",
 		"menu.expand": "展开参数内容",
@@ -109,7 +116,7 @@ const MESSAGES = {
 		"ribbon.overview": "折叠总览",
 
 		"a11y.toggle": "{label}：点击展开或收起",
-		"a11y.optionsEditor": "{label}：悬浮查看选项，右键展开原文",
+		"a11y.optionsEditor": "{label}：悬浮查看选项，点击展开原文",
 		"a11y.optionsReading": "{label}：悬浮查看选项，点击展开原文",
 
 		"options.noComment": "暂无注释",
@@ -137,6 +144,11 @@ const MESSAGES = {
 		"settings.modeOptions": "选项悬浮弹窗（悬停看选项）",
 		"settings.reading.name": "阅读视图也折叠",
 		"settings.reading.desc": "关闭后只在编辑视图生效，阅读视图和导出 PDF 保持原文。",
+		"settings.language.name": "界面语言",
+		"settings.language.desc": "跟随 Obsidian，或把本插件固定为某一种语言。功能区按钮提示与命令名称需要重载后更新。",
+		"settings.languageAuto": "跟随 Obsidian",
+		"settings.languageZh": "中文",
+		"settings.languageEn": "English",
 		"settings.overview.name": "折叠总览",
 		"settings.overview.desc": "查看本库所有折叠、跳到对应笔记，以及清理已失效的记录。",
 		"settings.overview.open": "打开",

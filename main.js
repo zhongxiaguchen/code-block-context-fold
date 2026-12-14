@@ -18,6 +18,7 @@ __modules["./src/i18n/strings.js"] = function (module, exports, __require) {
 
 const MESSAGES = {
 	en: {
+		"plugin.name": "Code Block Parameter Fold",
 		"menu.insertOptions": "Insert parameter options…",
 		"menu.editOptions": "Edit parameter options…",
 		"menu.expand": "Expand",
@@ -41,7 +42,7 @@ const MESSAGES = {
 		"ribbon.overview": "Fold overview",
 
 		"a11y.toggle": "{label}: click to expand or collapse",
-		"a11y.optionsEditor": "{label}: hover for options, right-click to reveal the source",
+		"a11y.optionsEditor": "{label}: hover for options, click to reveal the source",
 		"a11y.optionsReading": "{label}: hover for options, click to reveal the source",
 
 		"options.noComment": "No comment",
@@ -69,6 +70,11 @@ const MESSAGES = {
 		"settings.modeOptions": "Options popup (hover to see the options)",
 		"settings.reading.name": "Also fold in reading view",
 		"settings.reading.desc": "When off, folds only apply in the editor; reading view and PDF export keep the original text.",
+		"settings.language.name": "Interface language",
+		"settings.language.desc": "Follow Obsidian, or pin this plugin to one language. The ribbon tooltip and command names update after a reload.",
+		"settings.languageAuto": "Follow Obsidian",
+		"settings.languageZh": "Chinese",
+		"settings.languageEn": "English",
 		"settings.overview.name": "Fold overview",
 		"settings.overview.desc": "Browse every fold in the vault, jump to its note, and clean up records for deleted notes.",
 		"settings.overview.open": "Open",
@@ -98,6 +104,7 @@ const MESSAGES = {
 	},
 
 	zh: {
+		"plugin.name": "代码块参数折叠",
 		"menu.insertOptions": "插入参数选项…",
 		"menu.editOptions": "编辑参数选项…",
 		"menu.expand": "展开参数内容",
@@ -121,7 +128,7 @@ const MESSAGES = {
 		"ribbon.overview": "折叠总览",
 
 		"a11y.toggle": "{label}：点击展开或收起",
-		"a11y.optionsEditor": "{label}：悬浮查看选项，右键展开原文",
+		"a11y.optionsEditor": "{label}：悬浮查看选项，点击展开原文",
 		"a11y.optionsReading": "{label}：悬浮查看选项，点击展开原文",
 
 		"options.noComment": "暂无注释",
@@ -149,6 +156,11 @@ const MESSAGES = {
 		"settings.modeOptions": "选项悬浮弹窗（悬停看选项）",
 		"settings.reading.name": "阅读视图也折叠",
 		"settings.reading.desc": "关闭后只在编辑视图生效，阅读视图和导出 PDF 保持原文。",
+		"settings.language.name": "界面语言",
+		"settings.language.desc": "跟随 Obsidian，或把本插件固定为某一种语言。功能区按钮提示与命令名称需要重载后更新。",
+		"settings.languageAuto": "跟随 Obsidian",
+		"settings.languageZh": "中文",
+		"settings.languageEn": "English",
 		"settings.overview.name": "折叠总览",
 		"settings.overview.desc": "查看本库所有折叠、跳到对应笔记，以及清理已失效的记录。",
 		"settings.overview.open": "打开",
@@ -211,6 +223,16 @@ function setLanguage(language) {
 	cachedLanguage = MESSAGES[language] ? language : FALLBACK;
 }
 
+/**
+ * 按设置项决定界面语言：显式指定 zh / en 就照办，其余（含 auto）跟随 Obsidian。
+ * 设置页改语言时调用，之后所有 t() 立刻使用新语言。
+ */
+function applyLanguageSetting(setting) {
+	const language = setting === "zh" || setting === "en" ? setting : detectLanguage();
+	setLanguage(language);
+	return getLanguage();
+}
+
 function interpolate(text, vars) {
 	if (!vars) return text;
 	return text.replace(/\{(\w+)\}/g, (match, name) =>
@@ -225,7 +247,7 @@ function t(key, vars) {
 	return interpolate(text, vars);
 }
 
-module.exports = { t, getLanguage, setLanguage, detectLanguage, FALLBACK };
+module.exports = { t, getLanguage, setLanguage, applyLanguageSetting, detectLanguage, FALLBACK };
 };
 __modules["./src/format/parameters.js"] = function (module, exports, __require) {
 /**
@@ -297,7 +319,120 @@ const { t } = __require("./src/i18n/index.js");
 /**
  * 「参数 ▾」药丸 + 选项悬浮面板的 DOM。
  * 编辑器里的 Widget 和阅读视图的后期渲染共用同一份结构，样式与交互只维护一次。
+ *
+ * 面板是模块级单例：同一时刻只可能有一个面板可见，而阅读视图的 DOM 由 Obsidian
+ * 直接管理、没有销毁钩子。如果每个折叠各建一个挂在 body 上的面板，笔记重新渲染时
+ * 那些面板会留在 body、window 监听器也会跟着累积。单例把监听器数量压成固定几个。
  */
+
+let panelElement = null;
+let closeTimer = null;
+let panelOwner = null;
+
+const cancelClose = () => {
+	if (closeTimer) window.clearTimeout(closeTimer);
+	closeTimer = null;
+};
+
+function closePanel() {
+	cancelClose();
+	if (panelElement) panelElement.remove();
+	panelOwner = null;
+}
+
+function scheduleClose() {
+	cancelClose();
+	closeTimer = window.setTimeout(closePanel, 180);
+}
+
+function onWindowScroll(event) {
+	if (panelElement && !panelElement.contains(event.target)) closePanel();
+}
+
+function rowFromEvent(event) {
+	return event.target instanceof Element
+		? event.target.closest(".inline-code-fold-option")
+		: null;
+}
+
+function positionComment(row) {
+	const comment = row.querySelector(".inline-code-fold-option-comment");
+	if (!comment) return;
+	const rowRect = row.getBoundingClientRect();
+	const commentRect = comment.getBoundingClientRect();
+	const left = rowRect.right + 10 + commentRect.width <= window.innerWidth - 8
+		? rowRect.right + 10
+		: Math.max(8, rowRect.left - commentRect.width - 10);
+	comment.style.left = `${left}px`;
+	comment.style.top = `${Math.max(8, Math.min(rowRect.top, window.innerHeight - commentRect.height - 8))}px`;
+}
+
+function createOptionRow(option) {
+	const row = document.createElement("span");
+	row.className = "inline-code-fold-option";
+	row.setAttribute("role", "listitem");
+	row.setAttribute("tabindex", "0");
+
+	const value = document.createElement("span");
+	value.className = "inline-code-fold-option-value";
+	value.textContent = option.value;
+	row.appendChild(value);
+
+	const comment = document.createElement("span");
+	comment.className = "inline-code-fold-option-comment";
+	comment.textContent = option.comment || t("options.noComment");
+	row.appendChild(comment);
+
+	return row;
+}
+
+function ensurePanel() {
+	if (panelElement) return panelElement;
+
+	panelElement = document.createElement("span");
+	panelElement.className = "inline-code-fold-options-panel";
+	panelElement.setAttribute("role", "list");
+	panelElement.addEventListener("mouseenter", cancelClose);
+	panelElement.addEventListener("mouseleave", scheduleClose);
+	panelElement.addEventListener("focusout", scheduleClose);
+	panelElement.addEventListener("keydown", (event) => {
+		if (event.key === "Escape") closePanel();
+	});
+	panelElement.addEventListener("mouseover", (event) => {
+		const row = rowFromEvent(event);
+		if (row) positionComment(row);
+	});
+	panelElement.addEventListener("focusin", (event) => {
+		cancelClose();
+		const row = rowFromEvent(event);
+		if (row) positionComment(row);
+	});
+	window.addEventListener("resize", closePanel);
+	window.addEventListener("scroll", onWindowScroll, true);
+	return panelElement;
+}
+
+function showPanel(owner, region) {
+	// 上一任挂载点已经被重新渲染掉了，先收掉，避免面板停在失效位置
+	if (panelOwner && panelOwner !== owner && !panelOwner.isConnected) closePanel();
+	cancelClose();
+
+	const panel = ensurePanel();
+	if (panelOwner !== owner) {
+		while (panel.firstChild) panel.removeChild(panel.firstChild);
+		for (const option of parseParameterOptions(region.expression)) {
+			panel.appendChild(createOptionRow(option));
+		}
+		panelOwner = owner;
+	}
+	if (!panel.isConnected) document.body.appendChild(panel);
+
+	const rect = owner.getBoundingClientRect();
+	const panelRect = panel.getBoundingClientRect();
+	panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - panelRect.width - 8))}px`;
+	panel.style.top = `${Math.max(8, rect.bottom + panelRect.height + 8 > window.innerHeight ? rect.top - panelRect.height - 6 : rect.bottom + 6)}px`;
+}
+
 function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: region.label }) } = {}) {
 	const root = document.createElement("span");
 	root.className = "inline-code-fold-options";
@@ -310,82 +445,16 @@ function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: 
 	label.textContent = `${region.label} ▾`;
 	root.appendChild(label);
 
-	const panel = document.createElement("span");
-	panel.className = "inline-code-fold-options-panel";
-	panel.setAttribute("role", "list");
-
-	for (const option of parseParameterOptions(region.expression)) {
-		const row = document.createElement("span");
-		row.className = "inline-code-fold-option";
-		row.setAttribute("role", "listitem");
-		row.setAttribute("tabindex", "0");
-
-		const value = document.createElement("span");
-		value.className = "inline-code-fold-option-value";
-		value.textContent = option.value;
-		row.appendChild(value);
-
-		const comment = document.createElement("span");
-		comment.className = "inline-code-fold-option-comment";
-		comment.textContent = option.comment || t("options.noComment");
-		row.appendChild(comment);
-		panel.appendChild(row);
-	}
-
-	let closeTimer = null;
-	const cancelClose = () => window.clearTimeout(closeTimer);
-	const close = () => {
-		cancelClose();
-		panel.remove();
-	};
-	const scheduleClose = () => {
-		cancelClose();
-		closeTimer = window.setTimeout(close, 180);
-	};
-	const open = () => {
-		cancelClose();
-		if (!panel.isConnected) document.body.appendChild(panel);
-		const rect = label.getBoundingClientRect();
-		const panelRect = panel.getBoundingClientRect();
-		panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - panelRect.width - 8))}px`;
-		panel.style.top = `${Math.max(8, rect.bottom + panelRect.height + 8 > window.innerHeight ? rect.top - panelRect.height - 6 : rect.bottom + 6)}px`;
-	};
+	const open = () => showPanel(root, region);
 	root.addEventListener("mouseenter", open);
 	root.addEventListener("mouseleave", scheduleClose);
 	root.addEventListener("focusin", open);
 	root.addEventListener("focusout", scheduleClose);
-	panel.addEventListener("mouseenter", cancelClose);
-	panel.addEventListener("mouseleave", scheduleClose);
-	panel.addEventListener("focusin", cancelClose);
-	panel.addEventListener("focusout", scheduleClose);
-	const onKeyDown = (event) => {
-		if (event.key === "Escape") close();
-	};
-	root.addEventListener("keydown", onKeyDown);
-	panel.addEventListener("keydown", onKeyDown);
-	for (const row of panel.children) {
-		const positionComment = () => {
-			const comment = row.querySelector(".inline-code-fold-option-comment");
-			const rowRect = row.getBoundingClientRect();
-			const commentRect = comment.getBoundingClientRect();
-			const left = rowRect.right + 10 + commentRect.width <= window.innerWidth - 8
-				? rowRect.right + 10
-				: Math.max(8, rowRect.left - commentRect.width - 10);
-			comment.style.left = `${left}px`;
-			comment.style.top = `${Math.max(8, Math.min(rowRect.top, window.innerHeight - commentRect.height - 8))}px`;
-		};
-		row.addEventListener("mouseenter", positionComment);
-		row.addEventListener("focus", positionComment);
-	}
-	window.addEventListener("resize", close);
-	const onScroll = (event) => {
-		if (!panel.contains(event.target)) close();
-	};
-	window.addEventListener("scroll", onScroll, true);
+	root.addEventListener("keydown", (event) => {
+		if (event.key === "Escape") closePanel();
+	});
 	root.cleanupOptionsPopup = () => {
-		close();
-		window.removeEventListener("resize", close);
-		window.removeEventListener("scroll", onScroll, true);
+		if (panelOwner === root) closePanel();
 	};
 	return root;
 }
@@ -657,10 +726,6 @@ const labelClickHandler = EditorView.domEventHandlers({
 		const field = view.state.field(parameterFoldField, false);
 		const region = field?.regions.find((item) => item.id === regionId);
 		if (!region) return false;
-		if (region.displayMode === "options" && !field.expanded.has(regionId)) {
-			event.preventDefault();
-			return true;
-		}
 		const willExpand = !field?.expanded.has(regionId);
 		event.preventDefault();
 		view.dispatch({ effects: toggleRegionEffect.of(regionId) });
@@ -1395,13 +1460,21 @@ class FoldOverviewModal extends Modal {
 		});
 	}
 
-	/** 删掉记录的同时，如果这篇笔记正开着，把编辑器里的装饰也摘掉。 */
+	/**
+	 * 删掉记录的同时，把已经打开的编辑器里的装饰也摘掉。
+	 * 同一篇笔记可能在多个分屏里各开一个标签页，所以要遍历所有 markdown leaf，
+	 * 不能只看当前活动的那个。
+	 */
 	detachFromOpenView(path, regionId) {
-		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-		if (!view?.file || view.file.path !== path || !view.editor?.cm) return;
-		const field = view.editor.cm.state.field(parameterFoldField, false);
-		if (!field?.regions.some((region) => region.id === regionId)) return;
-		view.editor.cm.dispatch({ effects: removeRegionEffect.of(regionId) });
+		for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+			const view = leaf.view;
+			if (!(view instanceof MarkdownView) || !view.file || view.file.path !== path) continue;
+			const cm = view.editor?.cm;
+			if (!cm) continue;
+			const field = cm.state.field(parameterFoldField, false);
+			if (!field?.regions.some((region) => region.id === regionId)) continue;
+			cm.dispatch({ effects: removeRegionEffect.of(regionId) });
+		}
 	}
 }
 
@@ -1410,10 +1483,10 @@ module.exports = FoldOverviewModal;
 __modules["./src/ui/settings-tab.js"] = function (module, exports, __require) {
 const { PluginSettingTab, Setting } = require("obsidian");
 const FoldOverviewModal = __require("./src/ui/overview-modal.js");
-const { t } = __require("./src/i18n/index.js");
+const { t, applyLanguageSetting } = __require("./src/i18n/index.js");
 
 /**
- * 设置页：两个行为开关，外加入口。
+ * 设置页：两个行为开关、界面语言，外加折叠总览入口。
  */
 class FoldSettingsTab extends PluginSettingTab {
 	constructor(app, plugin) {
@@ -1458,6 +1531,25 @@ class FoldSettingsTab extends PluginSettingTab {
 				}),
 			);
 
+		new Setting(containerEl)
+			.setName(t("settings.language.name"))
+			.setDesc(t("settings.language.desc"))
+			.addDropdown((dropdown) =>
+				dropdown
+					.addOption("auto", t("settings.languageAuto"))
+					.addOption("zh", t("settings.languageZh"))
+					.addOption("en", t("settings.languageEn"))
+					.setValue(this.plugin.settings.language)
+					.onChange(async (value) => {
+						this.plugin.settings.language = value;
+						applyLanguageSetting(value);
+						this.plugin.applyLocalizedName();
+						await this.plugin.saveSettings();
+						// 立刻按新语言重画本页，让改动当场可见；命令与功能区名称要重载后才更新。
+						this.display();
+					}),
+			);
+
 		containerEl.createEl("p", {
 			text: t("settings.privacy"),
 			cls: "setting-item-description",
@@ -1476,17 +1568,22 @@ __modules["./src/settings/defaults.js"] = function (module, exports, __require) 
 const DEFAULT_SETTINGS = Object.freeze({
 	defaultDisplayMode: "standard",
 	readingView: true,
+	language: "auto",
 });
+
+/** 界面语言：跟随 Obsidian，或固定为中文 / 英文。 */
+const LANGUAGES = Object.freeze(["auto", "zh", "en"]);
 
 function normalizeSettings(raw) {
 	const source = raw && typeof raw === "object" ? raw : {};
 	return {
 		defaultDisplayMode: source.defaultDisplayMode === "options" ? "options" : "standard",
 		readingView: source.readingView !== false,
+		language: LANGUAGES.includes(source.language) ? source.language : "auto",
 	};
 }
 
-module.exports = { DEFAULT_SETTINGS, normalizeSettings };
+module.exports = { DEFAULT_SETTINGS, LANGUAGES, normalizeSettings };
 };
 __modules["./src/editor/text-range.js"] = function (module, exports, __require) {
 /**
@@ -1702,11 +1799,15 @@ function normalizeCodeText(value) {
 /**
  * 把渲染出来的 <code> 文本对回源码里的代码块。
  * 阅读视图拿不到「这是第几个块」，只能按内容比对；对不上就跳过，宁可不折。
+ *
+ * skip 用来排除「已经被前面的渲染块认领」的源码块：笔记里出现两个内容完全相同的
+ * 代码块时，两次比对都会命中第一个，第二个渲染块就会拿不到块序号。
  */
-function findRenderedBlock(blocks, text, codeText) {
+function findRenderedBlock(blocks, text, codeText, skip = null) {
 	const target = normalizeCodeText(codeText);
 	if (!target) return null;
 	for (const block of blocks) {
+		if (skip && skip.has(block.index)) continue;
 		if (normalizeCodeText(text.slice(block.contentFrom, block.contentTo)) === target) {
 			return block;
 		}
@@ -1817,7 +1918,7 @@ const { ParameterSetupModal } = __require("./src/ui/setup-modal.js");
 const FoldSettingsTab = __require("./src/ui/settings-tab.js");
 const FoldOverviewModal = __require("./src/ui/overview-modal.js");
 const { normalizeSettings } = __require("./src/settings/defaults.js");
-const { t } = __require("./src/i18n/index.js");
+const { t, applyLanguageSetting } = __require("./src/i18n/index.js");
 const { applyReadingRegions } = __require("./src/reading/render.js");
 const { createTextSurface, resolveReadingRegions, findRenderedBlock } = __require("./src/reading/source.js");
 const {
@@ -1869,7 +1970,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 			const region = {
 				id: existing?.id || createRegionId(),
 				filePath,
-				displayMode: this.settings?.defaultDisplayMode || "options",
+				displayMode: this.settings?.defaultDisplayMode || "standard",
 				label,
 				expression,
 				labelFrom,
@@ -1936,6 +2037,9 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		);
 		await this.migrateSavedData();
 		this.settings = normalizeSettings(this.savedData.settings);
+		// 界面语言必须在任何 t() 之前定下来：下面的功能区、命令名都只算一次。
+		applyLanguageSetting(this.settings.language);
+		this.applyLocalizedName();
 		this.addSettingTab(new FoldSettingsTab(this.app, this));
 		this.addRibbonIcon("list", t("ribbon.overview"), () => {
 			new FoldOverviewModal(this.app, this).open();
@@ -1957,7 +2061,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 
 			const used = new Set();
 			for (const code of codes) {
-				const block = findRenderedBlock(source.blocks, source.text, code.textContent);
+				const block = findRenderedBlock(source.blocks, source.text, code.textContent, used);
 				if (!block || used.has(block.index)) continue;
 				used.add(block.index);
 				const forBlock = regions.filter((region) => region.blockIndex === block.index);
@@ -2135,6 +2239,20 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		return entry;
 	}
 
+	/**
+	 * 插件在设置侧栏里的名字来自 manifest.json 的静态 name，Obsidian 没有 i18n 钩子，
+	 * 只能按当前语言覆写内存里的清单名称。未文档化：重载后重新应用；若 Obsidian 某次
+	 * 改成渲染时另取一份副本，这里就会失效，届时把 manifest.name 直接改成中文名即可。
+	 */
+	applyLocalizedName() {
+		const name = t("plugin.name");
+		if (!name) return;
+		if (this.manifest) this.manifest.name = name;
+		const manifests = this.app?.plugins?.manifests;
+		const id = this.manifest?.id;
+		if (id && manifests?.[id]) manifests[id].name = name;
+	}
+
 	async saveSettings() {
 		this.savedData.settings = this.settings;
 		await this.saveData(this.savedData);
@@ -2146,8 +2264,13 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 
 		for (const records of Object.values(this.savedData.foldsByFile || {})) {
 			for (const record of records) {
-				const legacyId = !record.id || /^parameter-fold-\d+$/.test(record.id);
-				if (legacyId || seenIds.has(record.id)) {
+				// 历史上 id 只有两种：parameter-fold-<uuid> 和
+				// parameter-fold-<base36 时间戳>-<随机>，都唯一可用。
+				// 旧版用 /^parameter-fold-\d+$/ 判断 legacy，而纯数字格式从未出现过，
+				// 那条分支实际不可达。这里只补「缺失」和「同一文件内重复」两种情况，
+				// 不去改写已有的 base36 id（否则老环境没有 randomUUID 时会每次启动重写一遍）。
+				const missingId = !record.id;
+				if (missingId || seenIds.has(record.id)) {
 					record.id = createRegionId();
 					changed = true;
 				}

@@ -66,11 +66,15 @@ function normalizeCodeText(value) {
 /**
  * 把渲染出来的 <code> 文本对回源码里的代码块。
  * 阅读视图拿不到「这是第几个块」，只能按内容比对；对不上就跳过，宁可不折。
+ *
+ * skip 用来排除「已经被前面的渲染块认领」的源码块：笔记里出现两个内容完全相同的
+ * 代码块时，两次比对都会命中第一个，第二个渲染块就会拿不到块序号。
  */
-function findRenderedBlock(blocks, text, codeText) {
+function findRenderedBlock(blocks, text, codeText, skip = null) {
 	const target = normalizeCodeText(codeText);
 	if (!target) return null;
 	for (const block of blocks) {
+		if (skip && skip.has(block.index)) continue;
 		if (normalizeCodeText(text.slice(block.contentFrom, block.contentTo)) === target) {
 			return block;
 		}

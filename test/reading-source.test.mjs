@@ -108,3 +108,22 @@ test("渲染文本能对回源码里的代码块", () => {
 	assert.equal(findRenderedBlock(blocks, doc, "Cull Front"), null);
 	assert.equal(findRenderedBlock(blocks, doc, ""), null);
 });
+
+test("内容相同的两个代码块会被依次认领，不会都指向第一个", () => {
+	const doc = ["```js", "Cull Back", "```", "", "```js", "Cull Back", "```"].join("\n");
+	const surface = createTextSurface(doc);
+	const blocks = listCodeBlocks(surface);
+	const claimed = new Set();
+
+	const first = findRenderedBlock(blocks, doc, "Cull Back", claimed);
+	assert.equal(first?.index, 0);
+	claimed.add(first.index);
+
+	const second = findRenderedBlock(blocks, doc, "Cull Back", claimed);
+	assert.equal(second?.index, 1);
+	claimed.add(second.index);
+
+	assert.equal(findRenderedBlock(blocks, doc, "Cull Back", claimed), null);
+	// 不传 skip 时保持原有行为，仍返回第一个
+	assert.equal(findRenderedBlock(blocks, doc, "Cull Back")?.index, 0);
+});

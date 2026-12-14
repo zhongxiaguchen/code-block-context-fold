@@ -191,10 +191,6 @@ const labelClickHandler = EditorView.domEventHandlers({
 		const field = view.state.field(parameterFoldField, false);
 		const region = field?.regions.find((item) => item.id === regionId);
 		if (!region) return false;
-		if (region.displayMode === "options" && !field.expanded.has(regionId)) {
-			event.preventDefault();
-			return true;
-		}
 		const willExpand = !field?.expanded.has(regionId);
 		event.preventDefault();
 		view.dispatch({ effects: toggleRegionEffect.of(regionId) });
