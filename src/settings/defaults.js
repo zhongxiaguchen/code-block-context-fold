@@ -7,6 +7,7 @@ const DEFAULT_SETTINGS = Object.freeze({
 	defaultDisplayMode: "standard",
 	readingView: true,
 	language: "auto",
+	rememberExpanded: false,
 });
 
 /** 界面语言：跟随 Obsidian，或固定为中文 / 英文。 */
@@ -18,6 +19,7 @@ function normalizeSettings(raw) {
 		defaultDisplayMode: source.defaultDisplayMode === "options" ? "options" : "standard",
 		readingView: source.readingView !== false,
 		language: LANGUAGES.includes(source.language) ? source.language : "auto",
+		rememberExpanded: source.rememberExpanded === true,
 	};
 }
 

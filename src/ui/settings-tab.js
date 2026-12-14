@@ -40,6 +40,16 @@ class FoldSettingsTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName(t("settings.remember.name"))
+			.setDesc(t("settings.remember.desc"))
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.rememberExpanded).onChange(async (value) => {
+					this.plugin.settings.rememberExpanded = value;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
 			.setName(t("settings.overview.name"))
 			.setDesc(t("settings.overview.desc"))
 			.addButton((button) =>

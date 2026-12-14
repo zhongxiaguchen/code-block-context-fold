@@ -10,6 +10,7 @@ const {
 	labelClickHandler,
 } = require("./editor/decorations");
 const { listCodeBlocks, findContainingCodeBlock } = require("./editor/blocks");
+const { regionsToToggle } = require("./editor/bulk");
 const { parseSelectedParameter } = require("./editor/selection");
 const { buildAnchor } = require("./editor/anchor");
 const { selectRecordCandidate } = require("./editor/recover");
@@ -42,6 +43,22 @@ function displayModes() {
 		{ value: "standard", title: t("menu.modeStandard") },
 		{ value: "options", title: t("menu.modeOptions") },
 	];
+}
+
+/**
+ * 标签上的文字没法拖选（mousedown 被拦下来，好让单击不移动光标），
+ * 所以给菜单提供复制入口，省得对着屏幕抄参数名。
+ */
+function copyText(text) {
+	const clipboard = typeof navigator === "undefined" ? null : navigator.clipboard;
+	if (!clipboard?.writeText) {
+		new Notice(t("notice.copyFailed"));
+		return;
+	}
+	clipboard.writeText(text).then(
+		() => new Notice(t("notice.copied")),
+		() => new Notice(t("notice.copyFailed")),
+	);
 }
 
 module.exports = class CodeParameterFoldPlugin extends Plugin {
@@ -107,6 +124,14 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 				editorView.dispatch({ effects: toggleRegionEffect.of(regionId) });
 				void this.setRegionExpanded(region.filePath, regionId, !expanded);
 			}));
+		menu.addItem((item) => item
+			.setTitle(t("menu.copyLabel"))
+			.setIcon("copy")
+			.onClick(() => copyText(region.label)));
+		menu.addItem((item) => item
+			.setTitle(t("menu.copyExpression"))
+			.setIcon("copy")
+			.onClick(() => copyText(region.expression)));
 		for (const mode of displayModes()) {
 			menu.addItem((item) => item
 				.setTitle(`${mode.title}${region.displayMode === mode.value ? t("menu.modeCurrent") : ""}`)
@@ -157,7 +182,9 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 			const source = await this.getReadingSource(context.sourcePath);
 			if (!source) return;
 
-			const regions = resolveReadingRegions(source.surface, source.blocks, records);
+			const regions = resolveReadingRegions(source.surface, source.blocks, records, {
+				respectExpanded: Boolean(this.settings?.rememberExpanded),
+			});
 			if (!regions.length) return;
 
 			const used = new Set();
@@ -304,6 +331,20 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: "expand-all-folds-in-note",
+			name: t("cmd.expandAll"),
+			editorCheckCallback: (checking, editor) =>
+				this.bulkToggle(editor, true, checking),
+		});
+
+		this.addCommand({
+			id: "collapse-all-folds-in-note",
+			name: t("cmd.collapseAll"),
+			editorCheckCallback: (checking, editor) =>
+				this.bulkToggle(editor, false, checking),
+		});
+
+		this.addCommand({
 			id: "remove-parameter-fold-at-cursor",
 			name: t("cmd.removeAtCursor"),
 			editorCheckCallback: (checking, editor) => {
@@ -441,8 +482,36 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		await this.saveData(this.savedData);
 	}
 
+	/** 当前笔记里所有折叠一起展开或收起；命令是否可用也由它判断。 */
+	bulkToggle(editor, target, checking) {
+		const field = editor?.cm?.state.field(parameterFoldField, false);
+		if (!field) return false;
+		const pending = regionsToToggle(field.regions, field.expanded, target);
+		if (checking) return pending.length > 0;
+		if (!pending.length) return false;
+		editor.cm.dispatch({
+			effects: pending.map((region) => toggleRegionEffect.of(region.id)),
+		});
+		if (this.settings?.rememberExpanded) {
+			const filePath = this.app.workspace.getActiveViewOfType(MarkdownView)?.file?.path;
+			const records = this.savedData.foldsByFile[filePath] || [];
+			let changed = false;
+			for (const region of pending) {
+				const record = records.find((item) => item.id === region.id);
+				if (record && record.expanded !== target) {
+					record.expanded = target;
+					changed = true;
+				}
+			}
+			if (changed) void this.saveData(this.savedData);
+		}
+		return true;
+	}
+
 	async setRegionExpanded(filePath, regionId, expanded) {
 		if (!filePath) return;
+		// 默认不记忆展开状态：点开只是当次阅读方便，不该让笔记的可见内容依赖 data.json。
+		if (!this.settings?.rememberExpanded) return;
 		const records = this.savedData.foldsByFile[filePath] || [];
 		const record = records.find((item) => item.id === regionId);
 		if (!record) return;
@@ -500,7 +569,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 				bracketTo: match.position + match.expression.length,
 			};
 			regions.push(region);
-			if (record.expanded) expandedIds.push(record.id);
+			if (this.settings?.rememberExpanded && record.expanded) expandedIds.push(record.id);
 
 			let occurrence = 0;
 			let position = text.indexOf(match.expression);

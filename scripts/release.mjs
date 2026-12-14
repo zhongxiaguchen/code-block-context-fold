@@ -11,7 +11,7 @@
 
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const repoRoot = resolve(import.meta.dirname, "..");
@@ -47,19 +47,15 @@ await import("./build.mjs");
 // 3. 测试
 if (!skipTests) {
 	process.stdout.write("· 运行测试…\n");
+	// 目录里所有 *.test.mjs 都跑，避免新增测试文件时漏在硬编码清单外。
+	const testFiles = readdirSync(join(repoRoot, "test"))
+		.filter((name) => name.endsWith(".test.mjs"))
+		.sort()
+		.map((name) => join("test", name));
 	try {
 		execFileSync(
 			process.execPath,
-			[
-				"--test",
-				"test/parameters.test.mjs",
-				"test/selection.test.mjs",
-				"test/text-range.test.mjs",
-				"test/reading-source.test.mjs",
-				"test/settings.test.mjs",
-				"test/i18n.test.mjs",
-				"test/bundle.test.mjs",
-			],
+			["--test", ...testFiles],
 			{ cwd: repoRoot, stdio: "inherit" },
 		);
 	} catch {

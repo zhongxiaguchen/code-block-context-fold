@@ -46,6 +46,33 @@ test("精确匹配时给出块序号和块内偏移", () => {
 	assert.equal(content.slice(5, 5 + "选项[back/Front]".length), "选项[back/Front]");
 });
 
+test("展开过的记录只在开启「记住展开状态」时跳过折叠", () => {
+	const doc = ["```text", "Cull 选项[back/Front]", "```"].join("\n");
+	const surface = createTextSurface(doc);
+	const blocks = listCodeBlocks(surface);
+	const records = [
+		{
+			id: "a",
+			expression: "选项[back/Front]",
+			occurrence: 0,
+			expanded: true,
+			anchor: { label: "选项", language: "text", blockIndex: 0, lineHint: 1, prefix: "Cull ", suffix: "" },
+		},
+	];
+
+	// 缺省沿用老行为：展开过的记录保持原文
+	assert.equal(resolveReadingRegions(surface, blocks, records).length, 0);
+	// 关掉「记住展开状态」后，旧记录里的 expanded 不作数，照常折叠
+	assert.equal(
+		resolveReadingRegions(surface, blocks, records, { respectExpanded: false }).length,
+		1,
+	);
+	assert.equal(
+		resolveReadingRegions(surface, blocks, records, { respectExpanded: true }).length,
+		0,
+	);
+});
+
 test("正文被改动后仍能靠锚点定位到新内容", () => {
 	const doc = ["```text", "Cull 选项[back/Front/Off]", "```"].join("\n");
 	const surface = createTextSurface(doc);

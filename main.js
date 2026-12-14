@@ -28,16 +28,22 @@ const MESSAGES = {
 		"menu.modeCurrent": " (current)",
 		"menu.remove": "Remove fold",
 		"menu.foldSelection": "Fold selected parameter",
+		"menu.copyLabel": "Copy tag name",
+		"menu.copyExpression": "Copy full fold",
 
 		"notice.noOptions": "No options found to display",
 		"notice.contentChanged": "The note or the active file changed — reopen the settings from the context menu",
 		"notice.saveFailed": "Save failed, please try again",
 		"notice.selectionInvalid": "Select a complete name[content] inside a single code block (multi-line is fine)",
 		"notice.noEditor": "This editor does not support parameter folding",
+		"notice.copied": "Copied",
+		"notice.copyFailed": "Copy failed — the clipboard is not available",
 
 		"cmd.foldSelection": "Fold the selected parameter",
 		"cmd.removeAtCursor": "Remove the fold at the cursor",
 		"cmd.overview": "Open fold overview",
+		"cmd.expandAll": "Expand all folds in this note",
+		"cmd.collapseAll": "Collapse all folds in this note",
 
 		"ribbon.overview": "Fold overview",
 
@@ -63,6 +69,7 @@ const MESSAGES = {
 		"modal.cancel": "Cancel",
 		"modal.saveEdit": "Save changes",
 		"modal.saveInsert": "Insert and fold",
+		"confirm.ok": "Continue",
 
 		"settings.defaultMode.name": "Default display mode",
 		"settings.defaultMode.desc": "Which form new folds take. Existing folds can be switched individually from the tag's context menu.",
@@ -76,6 +83,8 @@ const MESSAGES = {
 		"settings.languageZh": "Chinese",
 		"settings.languageEn": "English",
 		"settings.overview.name": "Fold overview",
+		"settings.remember.name": "Remember expanded state",
+		"settings.remember.desc": "Off by default: a fold you open stays open only for this session, so the note always opens collapsed. When on, the state is written to data.json and restored, including in reading view.",
 		"settings.overview.desc": "Browse every fold in the vault, jump to its note, and clean up records for deleted notes.",
 		"settings.overview.open": "Open",
 		"settings.privacy": "Fold records are stored in this plugin's data.json. They include note paths and snippets of note text — do not share that file.",
@@ -88,6 +97,9 @@ const MESSAGES = {
 		"overview.countSuffix": "{count} folds",
 		"overview.staleTitle": "Stale — note no longer exists: {count}",
 		"overview.cleanStale": "Clean up records for these {count} notes",
+		"overview.cleanStaleConfirmTitle": "Delete stale records?",
+		"overview.cleanStaleConfirmBody": "Records for {count} notes will be removed. This cannot be undone.",
+		"overview.cleanStaleConfirm": "Delete them",
 		"overview.badgeOptions": "Popup",
 		"overview.badgeStandard": "Fold",
 		"overview.badgeExpanded": "Expanded",
@@ -114,16 +126,22 @@ const MESSAGES = {
 		"menu.modeCurrent": "（当前）",
 		"menu.remove": "取消参数折叠",
 		"menu.foldSelection": "折叠选中参数",
+		"menu.copyLabel": "复制标签名",
+		"menu.copyExpression": "复制完整表达式",
 
 		"notice.noOptions": "没有找到可显示的参数选项",
 		"notice.contentChanged": "笔记内容或当前文件已变化，请重新右键打开设置",
 		"notice.saveFailed": "保存失败，请重试",
 		"notice.selectionInvalid": "请在同一个代码块内选中完整的“参数[内容]”，支持多行",
 		"notice.noEditor": "当前编辑器不支持参数折叠",
+		"notice.copied": "已复制",
+		"notice.copyFailed": "复制失败，剪贴板不可用",
 
 		"cmd.foldSelection": "折叠选中的参数内容",
 		"cmd.removeAtCursor": "取消光标处的参数折叠",
 		"cmd.overview": "打开折叠总览",
+		"cmd.expandAll": "展开本篇全部折叠",
+		"cmd.collapseAll": "收起本篇全部折叠",
 
 		"ribbon.overview": "折叠总览",
 
@@ -149,6 +167,7 @@ const MESSAGES = {
 		"modal.cancel": "取消",
 		"modal.saveEdit": "保存修改",
 		"modal.saveInsert": "插入并折叠",
+		"confirm.ok": "继续",
 
 		"settings.defaultMode.name": "默认显示方式",
 		"settings.defaultMode.desc": "新折叠的项目用哪种形态；已有项目可在标签上右键单独切换。",
@@ -162,6 +181,8 @@ const MESSAGES = {
 		"settings.languageZh": "中文",
 		"settings.languageEn": "English",
 		"settings.overview.name": "折叠总览",
+		"settings.remember.name": "记住展开状态",
+		"settings.remember.desc": "默认关闭：点开的折叠只在本次会话有效，笔记下次打开仍是收起的。开启后展开状态会写进 data.json，阅读视图一并还原。",
 		"settings.overview.desc": "查看本库所有折叠、跳到对应笔记，以及清理已失效的记录。",
 		"settings.overview.open": "打开",
 		"settings.privacy": "折叠记录保存在本插件目录的 data.json 里，含笔记路径与正文片段，请勿分享该文件。",
@@ -174,6 +195,9 @@ const MESSAGES = {
 		"overview.countSuffix": "{count} 处",
 		"overview.staleTitle": "已失效（笔记不存在）　{count} 篇",
 		"overview.cleanStale": "清理这 {count} 篇的失效记录",
+		"overview.cleanStaleConfirmTitle": "确定删除失效记录？",
+		"overview.cleanStaleConfirmBody": "将删除 {count} 篇笔记下的全部折叠记录，且不可撤销。",
+		"overview.cleanStaleConfirm": "删除",
 		"overview.badgeOptions": "弹窗",
 		"overview.badgeStandard": "折叠",
 		"overview.badgeExpanded": "已展开",
@@ -838,6 +862,21 @@ function findContainingCodeBlock(editor, fromLine, toLine) {
 
 module.exports = { listCodeBlocks, findBlockForRange, findContainingCodeBlock };
 };
+__modules["./src/editor/bulk.js"] = function (module, exports, __require) {
+/**
+ * 「全部展开 / 全部收起」的纯逻辑：算出哪些折叠需要切换。
+ *
+ * 只返回状态与目标不一致的那几条，已经处于目标状态的不重复派发，
+ * 免得一次点击里塞进没有意义的 effect。真正派发与持久化留给调用方。
+ */
+function regionsToToggle(regions, expandedIds, target) {
+	if (!Array.isArray(regions)) return [];
+	const expanded = expandedIds instanceof Set ? expandedIds : new Set(expandedIds || []);
+	return regions.filter((region) => expanded.has(region.id) !== target);
+}
+
+module.exports = { regionsToToggle };
+};
 __modules["./src/editor/selection.js"] = function (module, exports, __require) {
 const { findContainingCodeBlock } = __require("./src/editor/blocks.js");
 
@@ -1297,10 +1336,55 @@ function buildOverview(savedData, fileExists, query = "") {
 
 module.exports = { buildOverview, labelOf, previewOf, normalizeQuery, PREVIEW_LENGTH };
 };
+__modules["./src/ui/confirm-modal.js"] = function (module, exports, __require) {
+const { Modal } = require("obsidian");
+const { t } = __require("./src/i18n/index.js");
+
+/**
+ * 通用二次确认。只用于不可撤销的动作（例如清理失效记录），
+ * 所以默认焦点落在「取消」，误触 Enter 不会直接执行。
+ */
+class ConfirmModal extends Modal {
+	constructor(app, { title, body, confirmText, onConfirm }) {
+		super(app);
+		this.config = { title, body, confirmText, onConfirm };
+	}
+
+	onOpen() {
+		const { title, body, confirmText, onConfirm } = this.config;
+		const content = this.contentEl;
+		content.replaceChildren();
+		content.classList.add("parameter-confirm");
+
+		content.createEl("h2", { text: title });
+		content.createEl("p", { text: body });
+
+		const actions = content.createDiv({ cls: "parameter-setup-actions" });
+		const cancel = actions.createEl("button", { text: t("modal.cancel") });
+		cancel.addEventListener("click", () => this.close());
+		const confirm = actions.createEl("button", {
+			text: confirmText || t("confirm.ok"),
+			cls: "mod-warning",
+		});
+		confirm.addEventListener("click", () => {
+			this.close();
+			void onConfirm();
+		});
+		cancel.focus();
+	}
+
+	onClose() {
+		this.contentEl.replaceChildren();
+	}
+}
+
+module.exports = { ConfirmModal };
+};
 __modules["./src/ui/overview-modal.js"] = function (module, exports, __require) {
 const { MarkdownView, Modal } = require("obsidian");
 const { buildOverview } = __require("./src/settings/overview.js");
 const { parameterFoldField, removeRegionEffect } = __require("./src/editor/decorations.js");
+const { ConfirmModal } = __require("./src/ui/confirm-modal.js");
 const { t } = __require("./src/i18n/index.js");
 
 /**
@@ -1426,10 +1510,18 @@ class FoldOverviewModal extends Modal {
 			const clean = actions.createEl("button", {
 				text: t("overview.cleanStale", { count: overview.stale.length }),
 			});
-			clean.addEventListener("click", async () => {
-				for (const item of overview.stale) delete this.plugin.savedData.foldsByFile[item.path];
-				await this.plugin.saveData(this.plugin.savedData);
-				this.renderResults();
+			clean.addEventListener("click", () => {
+				// 一次删掉多篇笔记的记录且不可撤销，先确认再动手。
+				new ConfirmModal(this.app, {
+					title: t("overview.cleanStaleConfirmTitle"),
+					body: t("overview.cleanStaleConfirmBody", { count: overview.stale.length }),
+					confirmText: t("overview.cleanStaleConfirm"),
+					onConfirm: async () => {
+						for (const item of overview.stale) delete this.plugin.savedData.foldsByFile[item.path];
+						await this.plugin.saveData(this.plugin.savedData);
+						this.renderResults();
+					},
+				}).open();
 			});
 		}
 	}
@@ -1523,6 +1615,16 @@ class FoldSettingsTab extends PluginSettingTab {
 			);
 
 		new Setting(containerEl)
+			.setName(t("settings.remember.name"))
+			.setDesc(t("settings.remember.desc"))
+			.addToggle((toggle) =>
+				toggle.setValue(this.plugin.settings.rememberExpanded).onChange(async (value) => {
+					this.plugin.settings.rememberExpanded = value;
+					await this.plugin.saveSettings();
+				}),
+			);
+
+		new Setting(containerEl)
 			.setName(t("settings.overview.name"))
 			.setDesc(t("settings.overview.desc"))
 			.addButton((button) =>
@@ -1569,6 +1671,7 @@ const DEFAULT_SETTINGS = Object.freeze({
 	defaultDisplayMode: "standard",
 	readingView: true,
 	language: "auto",
+	rememberExpanded: false,
 });
 
 /** 界面语言：跟随 Obsidian，或固定为中文 / 英文。 */
@@ -1580,6 +1683,7 @@ function normalizeSettings(raw) {
 		defaultDisplayMode: source.defaultDisplayMode === "options" ? "options" : "standard",
 		readingView: source.readingView !== false,
 		language: LANGUAGES.includes(source.language) ? source.language : "auto",
+		rememberExpanded: source.rememberExpanded === true,
 	};
 }
 
@@ -1763,13 +1867,15 @@ function createTextSurface(text) {
 
 /**
  * 把保存的记录投影成「第几个代码块、块内偏移多少」。
- * 记录里的 expanded 是编辑视图的展开状态，展开的记录在阅读视图里保持原样。
+ * 记录里的 expanded 是编辑视图的展开状态：开启「记住展开状态」时，展开过的记录
+ * 在阅读视图里保持原文；没开启就不作数，否则笔记的显示会依赖一个已经被关掉的旧状态。
  */
-function resolveReadingRegions(surface, blocks, records) {
+function resolveReadingRegions(surface, blocks, records, { respectExpanded = true } = {}) {
 	const regions = [];
 
 	for (const record of records) {
-		if (!record.expression || record.expanded) continue;
+		if (!record.expression) continue;
+		if (respectExpanded && record.expanded) continue;
 		const match = selectRecordCandidate(surface, record, blocks);
 		if (!match) continue;
 
@@ -1909,6 +2015,7 @@ const {
 	labelClickHandler,
 } = __require("./src/editor/decorations.js");
 const { listCodeBlocks, findContainingCodeBlock } = __require("./src/editor/blocks.js");
+const { regionsToToggle } = __require("./src/editor/bulk.js");
 const { parseSelectedParameter } = __require("./src/editor/selection.js");
 const { buildAnchor } = __require("./src/editor/anchor.js");
 const { selectRecordCandidate } = __require("./src/editor/recover.js");
@@ -1941,6 +2048,22 @@ function displayModes() {
 		{ value: "standard", title: t("menu.modeStandard") },
 		{ value: "options", title: t("menu.modeOptions") },
 	];
+}
+
+/**
+ * 标签上的文字没法拖选（mousedown 被拦下来，好让单击不移动光标），
+ * 所以给菜单提供复制入口，省得对着屏幕抄参数名。
+ */
+function copyText(text) {
+	const clipboard = typeof navigator === "undefined" ? null : navigator.clipboard;
+	if (!clipboard?.writeText) {
+		new Notice(t("notice.copyFailed"));
+		return;
+	}
+	clipboard.writeText(text).then(
+		() => new Notice(t("notice.copied")),
+		() => new Notice(t("notice.copyFailed")),
+	);
 }
 
 module.exports = class CodeParameterFoldPlugin extends Plugin {
@@ -2006,6 +2129,14 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 				editorView.dispatch({ effects: toggleRegionEffect.of(regionId) });
 				void this.setRegionExpanded(region.filePath, regionId, !expanded);
 			}));
+		menu.addItem((item) => item
+			.setTitle(t("menu.copyLabel"))
+			.setIcon("copy")
+			.onClick(() => copyText(region.label)));
+		menu.addItem((item) => item
+			.setTitle(t("menu.copyExpression"))
+			.setIcon("copy")
+			.onClick(() => copyText(region.expression)));
 		for (const mode of displayModes()) {
 			menu.addItem((item) => item
 				.setTitle(`${mode.title}${region.displayMode === mode.value ? t("menu.modeCurrent") : ""}`)
@@ -2056,7 +2187,9 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 			const source = await this.getReadingSource(context.sourcePath);
 			if (!source) return;
 
-			const regions = resolveReadingRegions(source.surface, source.blocks, records);
+			const regions = resolveReadingRegions(source.surface, source.blocks, records, {
+				respectExpanded: Boolean(this.settings?.rememberExpanded),
+			});
 			if (!regions.length) return;
 
 			const used = new Set();
@@ -2203,6 +2336,20 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		});
 
 		this.addCommand({
+			id: "expand-all-folds-in-note",
+			name: t("cmd.expandAll"),
+			editorCheckCallback: (checking, editor) =>
+				this.bulkToggle(editor, true, checking),
+		});
+
+		this.addCommand({
+			id: "collapse-all-folds-in-note",
+			name: t("cmd.collapseAll"),
+			editorCheckCallback: (checking, editor) =>
+				this.bulkToggle(editor, false, checking),
+		});
+
+		this.addCommand({
 			id: "remove-parameter-fold-at-cursor",
 			name: t("cmd.removeAtCursor"),
 			editorCheckCallback: (checking, editor) => {
@@ -2340,8 +2487,36 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		await this.saveData(this.savedData);
 	}
 
+	/** 当前笔记里所有折叠一起展开或收起；命令是否可用也由它判断。 */
+	bulkToggle(editor, target, checking) {
+		const field = editor?.cm?.state.field(parameterFoldField, false);
+		if (!field) return false;
+		const pending = regionsToToggle(field.regions, field.expanded, target);
+		if (checking) return pending.length > 0;
+		if (!pending.length) return false;
+		editor.cm.dispatch({
+			effects: pending.map((region) => toggleRegionEffect.of(region.id)),
+		});
+		if (this.settings?.rememberExpanded) {
+			const filePath = this.app.workspace.getActiveViewOfType(MarkdownView)?.file?.path;
+			const records = this.savedData.foldsByFile[filePath] || [];
+			let changed = false;
+			for (const region of pending) {
+				const record = records.find((item) => item.id === region.id);
+				if (record && record.expanded !== target) {
+					record.expanded = target;
+					changed = true;
+				}
+			}
+			if (changed) void this.saveData(this.savedData);
+		}
+		return true;
+	}
+
 	async setRegionExpanded(filePath, regionId, expanded) {
 		if (!filePath) return;
+		// 默认不记忆展开状态：点开只是当次阅读方便，不该让笔记的可见内容依赖 data.json。
+		if (!this.settings?.rememberExpanded) return;
 		const records = this.savedData.foldsByFile[filePath] || [];
 		const record = records.find((item) => item.id === regionId);
 		if (!record) return;
@@ -2399,7 +2574,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 				bracketTo: match.position + match.expression.length,
 			};
 			regions.push(region);
-			if (record.expanded) expandedIds.push(record.id);
+			if (this.settings?.rememberExpanded && record.expanded) expandedIds.push(record.id);
 
 			let occurrence = 0;
 			let position = text.indexOf(match.expression);

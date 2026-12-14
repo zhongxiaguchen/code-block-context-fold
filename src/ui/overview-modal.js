@@ -1,6 +1,7 @@
 const { MarkdownView, Modal } = require("obsidian");
 const { buildOverview } = require("../settings/overview");
 const { parameterFoldField, removeRegionEffect } = require("../editor/decorations");
+const { ConfirmModal } = require("./confirm-modal");
 const { t } = require("../i18n");
 
 /**
@@ -126,10 +127,18 @@ class FoldOverviewModal extends Modal {
 			const clean = actions.createEl("button", {
 				text: t("overview.cleanStale", { count: overview.stale.length }),
 			});
-			clean.addEventListener("click", async () => {
-				for (const item of overview.stale) delete this.plugin.savedData.foldsByFile[item.path];
-				await this.plugin.saveData(this.plugin.savedData);
-				this.renderResults();
+			clean.addEventListener("click", () => {
+				// 一次删掉多篇笔记的记录且不可撤销，先确认再动手。
+				new ConfirmModal(this.app, {
+					title: t("overview.cleanStaleConfirmTitle"),
+					body: t("overview.cleanStaleConfirmBody", { count: overview.stale.length }),
+					confirmText: t("overview.cleanStaleConfirm"),
+					onConfirm: async () => {
+						for (const item of overview.stale) delete this.plugin.savedData.foldsByFile[item.path];
+						await this.plugin.saveData(this.plugin.savedData);
+						this.renderResults();
+					},
+				}).open();
 			});
 		}
 	}

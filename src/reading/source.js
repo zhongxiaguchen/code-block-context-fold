@@ -30,13 +30,15 @@ function createTextSurface(text) {
 
 /**
  * 把保存的记录投影成「第几个代码块、块内偏移多少」。
- * 记录里的 expanded 是编辑视图的展开状态，展开的记录在阅读视图里保持原样。
+ * 记录里的 expanded 是编辑视图的展开状态：开启「记住展开状态」时，展开过的记录
+ * 在阅读视图里保持原文；没开启就不作数，否则笔记的显示会依赖一个已经被关掉的旧状态。
  */
-function resolveReadingRegions(surface, blocks, records) {
+function resolveReadingRegions(surface, blocks, records, { respectExpanded = true } = {}) {
 	const regions = [];
 
 	for (const record of records) {
-		if (!record.expression || record.expanded) continue;
+		if (!record.expression) continue;
+		if (respectExpanded && record.expanded) continue;
 		const match = selectRecordCandidate(surface, record, blocks);
 		if (!match) continue;
 
