@@ -16,8 +16,8 @@
 
 ````markdown
 ```text
-Cull 选项[back(剔除背面)/Front(剔除正面)/Off(正反面都绘制)]
-ZWrite 选项[On(写入深度)/Off(不写入深度)]
+日志级别[debug(调试细节)/info(正常运行)/warn(警告)/error(错误)]
+排序方式[asc(升序)/desc(降序)]
 ```
 ````
 

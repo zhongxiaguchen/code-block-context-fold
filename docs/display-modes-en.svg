@@ -21,16 +21,14 @@
   <!-- Left: plain fold -->
   <rect class="card" x="24" y="24" width="400" height="252" rx="12"/>
   <text class="title" x="48" y="56">Plain fold</text>
-  <text class="mono" x="48" y="108">Cull</text>
-  <text class="accent" x="88" y="108">Mode</text>
-  <line class="underline" x1="88" y1="114" x2="122" y2="114"/>
-  <text class="muted" x="130" y="108">[3 options folded]</text>
+  <text class="accent" x="48" y="108">Log Level</text>
+  <line class="underline" x1="48" y1="114" x2="124" y2="114"/>
+  <text class="muted" x="132" y="108">[4 options folded]</text>
   <text class="hint" x="48" y="140">Click the tag to expand, click again to collapse</text>
 
-  <text class="mono" x="48" y="186">ZWrite</text>
-  <text class="accent" x="104" y="186">Mode</text>
-  <line class="underline" x1="104" y1="192" x2="138" y2="192"/>
-  <text class="muted" x="146" y="186">[…]</text>
+  <text class="accent" x="48" y="186">Sort Order</text>
+  <line class="underline" x1="48" y1="192" x2="132" y2="192"/>
+  <text class="muted" x="140" y="186">[…]</text>
   <text class="hint" x="48" y="218">Multiple parameters in one note stay independent</text>
 
   <!-- Right: options popup -->
@@ -39,16 +37,17 @@
 
   <!-- Pill -->
   <rect class="pill" x="500" y="88" width="104" height="28" rx="6"/>
-  <text class="pillText" x="512" y="107">Cull Mode</text>
-  <text class="pillText" x="583" y="107">▾</text>
+  <text class="pillText" x="512" y="107">Log Level</text>
+  <text class="pillText" x="581" y="107">▾</text>
 
   <!-- Popup: hovering a row opens its comment inline below it -->
-  <rect class="popup" x="500" y="124" width="200" height="126" rx="8"/>
-  <rect class="row" x="506" y="130" width="188" height="40" rx="5"/>
-  <text class="option" x="516" y="148">Back</text>
-  <text class="comment" x="516" y="164">Cull faces facing away</text>
-  <text class="option" x="516" y="191">Front</text>
-  <text class="option" x="516" y="217">Off</text>
+  <rect class="popup" x="500" y="120" width="200" height="134" rx="8"/>
+  <rect class="row" x="506" y="126" width="188" height="40" rx="5"/>
+  <text class="option" x="516" y="144">debug</text>
+  <text class="comment" x="516" y="160">Verbose diagnostics</text>
+  <text class="option" x="516" y="184">info</text>
+  <text class="option" x="516" y="211">warn</text>
+  <text class="option" x="516" y="238">error</text>
 
-  <text class="hint" x="500" y="266">Hover an option: its comment opens below the row</text>
+  <text class="hint" x="500" y="270">Hover an option: its comment opens below the row</text>
 </svg>

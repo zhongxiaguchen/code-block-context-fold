@@ -3,7 +3,7 @@
   "name": "Code Block Parameter Fold",
   "version": "3.7.0",
   "minAppVersion": "1.4.0",
-  "description": "Fold name[options] inside code blocks into a clickable tag, or show the options and comments in a hover popup.",
+  "description": "Fold long lists written as name[options] — enum values, parameters, flags — inside code blocks into a clickable tag, or show the options and comments in a hover popup.",
   "author": "Zonvon",
   "authorUrl": "https://github.com/zhongxiaguchen",
   "isDesktopOnly": true

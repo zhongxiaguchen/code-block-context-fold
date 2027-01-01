@@ -5,17 +5,22 @@ English | [简体中文](README.zh-CN.md)
 Fold a long `name[options]` inside a code block into one clickable tag — expand it when you need the
 details, or switch to a hover popup that lists every option together with its comment.
 
-It is built for anything shaped like *a name plus a long list of accepted values*: shader properties,
-engine settings, CLI flags, enum values — as long as you can write it as `name[content]`.
+It is built for anything shaped like *a name plus a long list of accepted values*: log levels, sort
+orders, CLI flags, enum values, engine settings, shader properties — as long as you can write it as
+`name[content]`.
 
 Repository: <https://github.com/zhongxiaguchen/code-block-context-fold>　·　Latest: 3.7.0
+
+![simulated demo of folding a long option list](docs/demo.gif)
+
+*Simulated preview of the interaction (not a screen recording). Static comparison of the two display modes:*
 
 ![two display modes](docs/display-modes-en.svg)
 
 ## Features
 
-- **Plain fold** — `Cull Mode[back/Front/Off]` collapses to an underlined `Cull Mode`; click to expand, click again to collapse. While expanded the original text is editable, and edits are synced back into the fold record when it collapses.
-- **Options popup** — collapses to a `Cull Mode ▾` pill; hover to list the options, hover an option to reveal its comment right under it. Hold `Shift` or `Ctrl` while over the panel to show every comment at once; the modifier is only captured there and released as soon as the pointer leaves. The pill is not clickable to expand; edit its contents through the right-click menu. Right-click an option row to copy its value immediately (a notice confirms the copy).
+- **Plain fold** — `Log Level[debug/info/warn/error]` collapses to an underlined `Log Level`; click to expand, click again to collapse. While expanded the original text is editable, and edits are synced back into the fold record when it collapses.
+- **Options popup** — collapses to a `Log Level ▾` pill; hover to list the options, hover an option to reveal its comment right under it. Hold `Shift` or `Ctrl` while over the panel to show every comment at once; the modifier is only captured there and released as soon as the pointer leaves. The pill is not clickable to expand; edit its contents through the right-click menu. Right-click an option row to copy its value immediately (a notice confirms the copy).
 - **Context menu** — right-click a tag to edit its options, switch display mode, expand/collapse, copy the tag name or the full `name[options]`, or remove the fold. The options pill offers editing and copy items the same way. In reading view, right-clicking a plain tag copies the tag name or full expression, or toggles the original text; the pill only offers the copy items.
 - **Command palette** — fold the current selection, remove the fold at the cursor, expand or collapse every fold in the note, open the fold overview.
 - **Editing view *and* reading view** — folds survive switching to reading view and exporting to PDF; plain-fold tags stay clickable there.
@@ -60,9 +65,11 @@ work — then right-click → the fold command, or use the command palette.
 The generated text looks like this:
 
 ```
-Blend Mode[
-  Normal//Normal blending
-  Add//Additive, brighter
+Log Level[
+  debug//Verbose diagnostics
+  info//Normal operation
+  warn//Something looks wrong
+  error//Operation failed
 ]
 ```
 

@@ -21,16 +21,14 @@
   <!-- 左：普通折叠 -->
   <rect class="card" x="24" y="24" width="400" height="252" rx="12"/>
   <text class="title" x="48" y="56">普通折叠</text>
-  <text class="mono" x="48" y="108">Cull</text>
-  <text class="accent" x="88" y="108">选项</text>
-  <line class="underline" x1="88" y1="114" x2="116" y2="114"/>
-  <text class="muted" x="124" y="108">[3 个选项已折叠]</text>
+  <text class="accent" x="48" y="108">日志级别</text>
+  <line class="underline" x1="48" y1="114" x2="104" y2="114"/>
+  <text class="muted" x="112" y="108">[4 个选项已折叠]</text>
   <text class="hint" x="48" y="140">点击标签展开，再点收起</text>
 
-  <text class="mono" x="48" y="186">ZWrite</text>
-  <text class="accent" x="105" y="186">选项</text>
-  <line class="underline" x1="105" y1="192" x2="133" y2="192"/>
-  <text class="muted" x="141" y="186">[…]</text>
+  <text class="accent" x="48" y="186">排序方式</text>
+  <line class="underline" x1="48" y1="192" x2="104" y2="192"/>
+  <text class="muted" x="112" y="186">[…]</text>
   <text class="hint" x="48" y="218">同一篇笔记里的多个参数互不影响</text>
 
   <!-- 右：选项悬浮弹窗 -->
@@ -39,16 +37,17 @@
 
   <!-- 药丸 -->
   <rect class="pill" x="500" y="88" width="104" height="28" rx="6"/>
-  <text class="pillText" x="512" y="107">Cull 选项</text>
-  <text class="pillText" x="583" y="107">▾</text>
+  <text class="pillText" x="512" y="107">日志级别</text>
+  <text class="pillText" x="581" y="107">▾</text>
 
   <!-- 弹窗：悬停的行在下方行内展开注释 -->
-  <rect class="popup" x="500" y="124" width="200" height="126" rx="8"/>
-  <rect class="row" x="506" y="130" width="188" height="40" rx="5"/>
-  <text class="option" x="516" y="148">Back</text>
-  <text class="comment" x="516" y="164">剔除背面，只画正面</text>
-  <text class="option" x="516" y="191">Front</text>
-  <text class="option" x="516" y="217">Off</text>
+  <rect class="popup" x="500" y="120" width="200" height="134" rx="8"/>
+  <rect class="row" x="506" y="126" width="188" height="40" rx="5"/>
+  <text class="option" x="516" y="144">debug</text>
+  <text class="comment" x="516" y="160">最详细的调试信息</text>
+  <text class="option" x="516" y="184">info</text>
+  <text class="option" x="516" y="211">warn</text>
+  <text class="option" x="516" y="238">error</text>
 
-  <text class="hint" x="500" y="266">悬停某个选项，它的注释展开在该行下方</text>
+  <text class="hint" x="500" y="270">悬停某个选项，它的注释展开在该行下方</text>
 </svg>
