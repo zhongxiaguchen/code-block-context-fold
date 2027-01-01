@@ -13,7 +13,6 @@
     .pill { fill: #eaf2fd; stroke: #a9c8f0; stroke-width: 1.2; }
     .popup { fill: #ffffff; stroke: #d6dae0; stroke-width: 1.2; }
     .row { fill: #f4f5f7; }
-    .tip { fill: #eef2f7; stroke: #d6dae0; stroke-width: 1.2; }
     .underline { stroke: #3b7dd8; stroke-width: 1.5; }
   </style>
 
@@ -37,24 +36,19 @@
   <!-- 右：选项悬浮弹窗 -->
   <rect class="card" x="476" y="24" width="400" height="252" rx="12"/>
   <text class="title" x="500" y="56">选项悬浮弹窗</text>
-  <text class="mono" x="500" y="108">Cull</text>
 
   <!-- 药丸 -->
-  <rect class="pill" x="544" y="90" width="92" height="26" rx="6"/>
-  <text class="pillText" x="556" y="108">Cull 选项</text>
-  <text class="pillText" x="618" y="108">▾</text>
+  <rect class="pill" x="500" y="88" width="104" height="28" rx="6"/>
+  <text class="pillText" x="512" y="107">Cull 选项</text>
+  <text class="pillText" x="583" y="107">▾</text>
 
-  <!-- 弹窗 -->
-  <rect class="popup" x="544" y="126" width="150" height="102" rx="8"/>
-  <rect class="row" x="550" y="132" width="138" height="26" rx="5"/>
-  <text class="option" x="560" y="149">Back</text>
-  <text class="option" x="560" y="179">Front</text>
-  <text class="option" x="560" y="209">Off</text>
+  <!-- 弹窗：悬停的行在下方行内展开注释 -->
+  <rect class="popup" x="500" y="124" width="200" height="126" rx="8"/>
+  <rect class="row" x="506" y="130" width="188" height="40" rx="5"/>
+  <text class="option" x="516" y="148">Back</text>
+  <text class="comment" x="516" y="164">剔除背面，只画正面</text>
+  <text class="option" x="516" y="191">Front</text>
+  <text class="option" x="516" y="217">Off</text>
 
-  <!-- 注释气泡 -->
-  <rect class="tip" x="706" y="126" width="146" height="46" rx="7"/>
-  <text class="comment" x="716" y="146">剔除背面，只画正面</text>
-  <text class="comment" x="716" y="163">（默认值）</text>
-
-  <text class="hint" x="500" y="252">悬停选项，右侧浮出它的注释</text>
+  <text class="hint" x="500" y="266">悬停某个选项，它的注释展开在该行下方</text>
 </svg>

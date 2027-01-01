@@ -10,12 +10,12 @@ engine settings, CLI flags, enum values — as long as you can write it as `name
 
 Repository: <https://github.com/zhongxiaguchen/code-block-context-fold>　·　Latest: 3.7.0
 
-![two display modes](docs/display-modes.svg)
+![two display modes](docs/display-modes-en.svg)
 
 ## Features
 
-- **Plain fold** — `Cull 选项[back/Front/Off]` collapses to an underlined `Cull 选项`; click to expand, click again to collapse. While expanded the original text is editable, and edits are synced back into the fold record when it collapses.
-- **Options popup** — collapses to a `Cull 选项 ▾` pill; hover to list the options, hover an option to reveal its comment right under it. Hold `Shift` or `Ctrl` while over the panel to show every comment at once; the modifier is only captured there and released as soon as the pointer leaves. The pill is not clickable to expand; edit its contents through the right-click menu. Right-click an option row to copy its value immediately (a notice confirms the copy).
+- **Plain fold** — `Cull Mode[back/Front/Off]` collapses to an underlined `Cull Mode`; click to expand, click again to collapse. While expanded the original text is editable, and edits are synced back into the fold record when it collapses.
+- **Options popup** — collapses to a `Cull Mode ▾` pill; hover to list the options, hover an option to reveal its comment right under it. Hold `Shift` or `Ctrl` while over the panel to show every comment at once; the modifier is only captured there and released as soon as the pointer leaves. The pill is not clickable to expand; edit its contents through the right-click menu. Right-click an option row to copy its value immediately (a notice confirms the copy).
 - **Context menu** — right-click a tag to edit its options, switch display mode, expand/collapse, copy the tag name or the full `name[options]`, or remove the fold. The options pill offers editing and copy items the same way. In reading view, right-clicking a plain tag copies the tag name or full expression, or toggles the original text; the pill only offers the copy items.
 - **Command palette** — fold the current selection, remove the fold at the cursor, expand or collapse every fold in the note, open the fold overview.
 - **Editing view *and* reading view** — folds survive switching to reading view and exporting to PDF; plain-fold tags stay clickable there.
@@ -60,9 +60,9 @@ work — then right-click → the fold command, or use the command palette.
 The generated text looks like this:
 
 ```
-混合模式[
-  Normal//正常混合
-  Add//相加，越高越亮
+Blend Mode[
+  Normal//Normal blending
+  Add//Additive, brighter
 ]
 ```
 
