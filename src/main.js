@@ -1,4 +1,5 @@
 const { MarkdownView, Menu, Notice, Plugin, TFile } = require("obsidian");
+const { EditorView } = require("@codemirror/view");
 
 const {
 	addRegionEffect,
@@ -15,6 +16,7 @@ const { parseSelectedParameter } = require("./editor/selection");
 const { buildAnchor } = require("./editor/anchor");
 const { selectRecordCandidate } = require("./editor/recover");
 const { parseParameterOptions } = require("./format/parameters");
+const { countOccurrencesBefore } = require("./editor/sync");
 const { createRegionId } = require("./util/id");
 const { ParameterSetupModal } = require("./ui/setup-modal");
 const FoldSettingsTab = require("./ui/settings-tab");
@@ -50,14 +52,14 @@ function displayModes() {
  * 标签上的文字没法拖选（mousedown 被拦下来，好让单击不移动光标），
  * 所以给菜单提供复制入口，省得对着屏幕抄参数名。
  */
-function copyText(text) {
+function copyText(text, message = t("notice.copied")) {
 	const clipboard = typeof navigator === "undefined" ? null : navigator.clipboard;
 	if (!clipboard?.writeText) {
 		new Notice(t("notice.copyFailed"));
 		return;
 	}
 	clipboard.writeText(text).then(
-		() => new Notice(t("notice.copied")),
+		() => new Notice(message),
 		() => new Notice(t("notice.copyFailed")),
 	);
 }
@@ -89,7 +91,8 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 			const region = {
 				id: existing?.id || createRegionId(),
 				filePath,
-				displayMode: this.settings?.defaultDisplayMode || "standard",
+				// 编辑已有折叠时保留它原来的显示方式；只有新建才回落到默认值
+				displayMode: existing?.displayMode || this.settings?.defaultDisplayMode || "standard",
 				label,
 				expression,
 				labelFrom,
@@ -104,11 +107,45 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		}).open();
 	}
 
+	/** 悬停面板里的选项行：右键即复制选项值，并用 Notice 告知。 */
+	copyOption(option) {
+		const value = String(option?.value ?? "");
+		if (!value) return;
+		copyText(value, t("notice.optionCopied", { value }));
+	}
+
+	/**
+	 * 阅读视图里右键标签：只放复制类操作和原文显隐。
+	 * 编辑选项、切换显示方式那些要改动笔记或记录，留在编辑视图。
+	 */
+	showReadingRegionMenu(event, region, actions) {
+		event.preventDefault();
+		event.stopPropagation();
+		const menu = new Menu(this.app);
+		menu.addItem((item) => item
+			.setTitle(t("menu.copyLabel"))
+			.setIcon("copy")
+			.onClick(() => copyText(region.label)));
+		menu.addItem((item) => item
+			.setTitle(t("menu.copyExpression"))
+			.setIcon("copy")
+			.onClick(() => copyText(region.expression)));
+		if (actions?.toggleOriginal) {
+			const expanded = Boolean(actions.expanded);
+			menu.addItem((item) => item
+				.setTitle(expanded ? t("menu.collapse") : t("menu.expand"))
+				.setIcon(expanded ? "fold-vertical" : "unfold-vertical")
+				.onClick(() => actions.toggleOriginal()));
+		}
+		menu.showAtMouseEvent(event);
+	}
+
 	showRegionMenu(event, editorView, regionId) {
 		const field = editorView.state.field(parameterFoldField, false);
 		const region = field?.regions.find((item) => item.id === regionId);
 		if (!region) return;
 		const expanded = field.expanded.has(regionId);
+		const isOptions = region.displayMode === "options";
 		const menu = new Menu(this.app);
 		menu.addItem((item) => item.setTitle(t("menu.insertOptions")).setIcon("plus").onClick(() => {
 			const view = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -118,13 +155,15 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 			const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 			if (view?.editor?.cm === editorView) this.openParameterSetup(view.editor, region);
 		}));
-		menu.addItem((item) => item
-			.setTitle(expanded ? t("menu.collapse") : t("menu.expand"))
-			.setIcon(expanded ? "fold-vertical" : "unfold-vertical")
-			.onClick(() => {
-				editorView.dispatch({ effects: toggleRegionEffect.of(regionId) });
-				void this.setRegionExpanded(region.filePath, regionId, !expanded);
-			}));
+		if (!isOptions) {
+			menu.addItem((item) => item
+				.setTitle(expanded ? t("menu.collapse") : t("menu.expand"))
+				.setIcon(expanded ? "fold-vertical" : "unfold-vertical")
+				.onClick(() => {
+					editorView.dispatch({ effects: toggleRegionEffect.of(regionId) });
+					void this.setRegionExpanded(region.filePath, regionId, !expanded);
+				}));
+		}
 		menu.addItem((item) => item
 			.setTitle(t("menu.copyLabel"))
 			.setIcon("copy")
@@ -158,6 +197,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 	async onload() {
 		setActivePlugin(this);
 		this.readingSourceCache = new Map();
+		this.persistTimer = null;
 		this.savedData = Object.assign(
 			{ schemaVersion: DATA_SCHEMA_VERSION, foldsByFile: {} },
 			(await this.loadData()) || {},
@@ -170,7 +210,11 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		this.addRibbonIcon("list", t("ribbon.overview"), () => {
 			new FoldOverviewModal(this.app, this).open();
 		});
-		this.registerEditorExtension([parameterFoldField, labelClickHandler]);
+		this.registerEditorExtension([
+			parameterFoldField,
+			labelClickHandler,
+			EditorView.updateListener.of((update) => this.handleEditorUpdate(update)),
+		]);
 		// 阅读视图：把保存的记录按锚点投影到渲染后的代码块上，与编辑视图同一套匹配
 		this.registerMarkdownPostProcessor(async (element, context) => {
 			if (!this.settings.readingView) return;
@@ -193,7 +237,12 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 				if (!block || used.has(block.index)) continue;
 				used.add(block.index);
 				const forBlock = regions.filter((region) => region.blockIndex === block.index);
-				if (forBlock.length) applyReadingRegions(code, forBlock);
+				if (forBlock.length) {
+					applyReadingRegions(code, forBlock, {
+						onContextMenu: (event, region, actions) =>
+							this.showReadingRegionMenu(event, region, actions),
+					});
+				}
 			}
 		});
 		this.app.workspace.onLayoutReady(() => this.restoreActiveView());
@@ -235,22 +284,24 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 						.setIcon("pencil")
 						.setSection("action")
 						.onClick(() => this.openParameterSetup(editor, registered.region)));
-					menu.addItem((item) =>
-						item
-							.setTitle(registered.expanded ? t("menu.collapse") : t("menu.expand"))
-							.setIcon(registered.expanded ? "fold-vertical" : "unfold-vertical")
-							.setSection("action")
-							.onClick(() => {
-								registered.editorView.dispatch({
-									effects: toggleRegionEffect.of(registered.region.id),
-								});
-								this.setRegionExpanded(
-									registered.region.filePath,
-									registered.region.id,
-									!registered.expanded,
-								);
-							}),
-					);
+					if (registered.region.displayMode !== "options") {
+						menu.addItem((item) =>
+							item
+								.setTitle(registered.expanded ? t("menu.collapse") : t("menu.expand"))
+								.setIcon(registered.expanded ? "fold-vertical" : "unfold-vertical")
+								.setSection("action")
+								.onClick(() => {
+									registered.editorView.dispatch({
+										effects: toggleRegionEffect.of(registered.region.id),
+									});
+									this.setRegionExpanded(
+										registered.region.filePath,
+										registered.region.id,
+										!registered.expanded,
+									);
+								}),
+						);
+					}
 					for (const mode of displayModes()) {
 						const current = registered.region.displayMode === mode.value;
 						menu.addItem((item) => {
@@ -434,6 +485,64 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 	onunload() {
 		if (getActivePlugin() === this) setActivePlugin(null);
 		teardownOptionsPopup();
+		if (this.persistTimer) {
+			window.clearTimeout(this.persistTimer);
+			this.persistTimer = null;
+			void this.saveData(this.savedData);
+		}
+	}
+
+	clearPendingPersist() {
+		if (this.persistTimer) {
+			window.clearTimeout(this.persistTimer);
+			this.persistTimer = null;
+		}
+	}
+
+	persistSoon() {
+		this.clearPendingPersist();
+		this.persistTimer = window.setTimeout(() => {
+			this.persistTimer = null;
+			void this.saveData(this.savedData);
+		}, 300);
+	}
+
+	/**
+	 * 普通折叠展开后，原文就是可编辑的文档文本。字段更新时 region 已重新取词，
+	 * 这里把变化同步进 data.json 的记录（表达式、锚点、重复序号），
+	 * 这样折叠回去、切阅读视图或重新打开笔记时用的都是修改后的内容。
+	 */
+	handleEditorUpdate(update) {
+		if (!update.docChanged) return;
+		const field = update.state.field(parameterFoldField, false);
+		if (!field?.regions?.length) return;
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (!view?.file || view.editor?.cm !== update.view) return;
+		const records = this.savedData.foldsByFile[view.file.path];
+		if (!records?.length) return;
+
+		const text = update.state.doc.toString();
+		const surface = createTextSurface(text);
+		const blocks = listCodeBlocks(surface);
+		let dirty = false;
+		for (const region of field.regions) {
+			const record = records.find((item) => item.id === region.id);
+			if (!record) continue;
+			const occurrence = countOccurrencesBefore(text, region.expression, region.labelFrom);
+			const nextAnchor = buildAnchor(surface, region, blocks);
+			if (
+				record.expression === region.expression &&
+				record.occurrence === occurrence &&
+				JSON.stringify(record.anchor) === JSON.stringify(nextAnchor)
+			) {
+				continue;
+			}
+			record.expression = region.expression;
+			record.occurrence = occurrence;
+			record.anchor = nextAnchor;
+			dirty = true;
+		}
+		if (dirty) this.persistSoon();
 	}
 
 	async saveRegion(editor, region) {
@@ -473,7 +582,9 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 	bulkToggle(editor, target, checking) {
 		const field = editor?.cm?.state.field(parameterFoldField, false);
 		if (!field) return false;
-		const pending = regionsToToggle(field.regions, field.expanded, target);
+		// 选项药丸没有展开态，不参与「全部展开 / 全部收起」
+		const toggleable = field.regions.filter((region) => region.displayMode !== "options");
+		const pending = regionsToToggle(toggleable, field.expanded, target);
 		if (checking) return pending.length > 0;
 		if (!pending.length) return false;
 		editor.cm.dispatch({
@@ -497,12 +608,22 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 
 	async setRegionExpanded(filePath, regionId, expanded) {
 		if (!filePath) return;
+		const remember = Boolean(this.settings?.rememberExpanded);
+		const pendingSync = this.persistTimer !== null;
 		// 默认不记忆展开状态：点开只是当次阅读方便，不该让笔记的可见内容依赖 data.json。
-		if (!this.settings?.rememberExpanded) return;
+		// 但若刚编辑过展开的原文，收起时至少把尚未落盘的修改一起写下去。
+		if (!remember) {
+			if (!pendingSync) return;
+			this.clearPendingPersist();
+			await this.saveData(this.savedData);
+			return;
+		}
 		const records = this.savedData.foldsByFile[filePath] || [];
 		const record = records.find((item) => item.id === regionId);
-		if (!record) return;
-		record.expanded = expanded;
+		const changed = Boolean(record && record.expanded !== expanded);
+		if (record) record.expanded = expanded;
+		if (!changed && !pendingSync) return;
+		this.clearPendingPersist();
 		await this.saveData(this.savedData);
 	}
 
@@ -511,9 +632,26 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		if (displayMode !== "standard" && displayMode !== "options") return;
 		const records = this.savedData.foldsByFile[filePath] || [];
 		const record = records.find((item) => item.id === regionId);
-		if (!record || record.displayMode === displayMode) return;
-		record.displayMode = displayMode;
+		if (!record) return;
+		let changed = false;
+		if (record.displayMode !== displayMode) {
+			record.displayMode = displayMode;
+			changed = true;
+		}
+		// 选项药丸没有展开态，切过去时把旧的展开记录清掉，之后切回普通折叠也不会莫名展开
+		if (displayMode === "options" && record.expanded) {
+			record.expanded = false;
+			changed = true;
+		}
+		if (!changed) return;
 		await this.saveData(this.savedData);
+		// 同篇笔记可能同时在分屏里开着阅读视图：主动重渲染，避免还停在旧显示方式
+		for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+			const view = leaf.view;
+			if (view?.file?.path !== filePath) continue;
+			if (typeof view.getMode === "function" && view.getMode() !== "preview") continue;
+			view.previewMode?.rerender?.(true);
+		}
 	}
 
 	async removeSavedRegion(filePath, regionId) {
@@ -556,7 +694,14 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 				bracketTo: match.position + match.expression.length,
 			};
 			regions.push(region);
-			if (this.settings?.rememberExpanded && record.expanded) expandedIds.push(record.id);
+			const isOptions = record.displayMode === "options";
+			if (isOptions && record.expanded) {
+				record.expanded = false;
+				recordsChanged = true;
+			}
+			if (!isOptions && this.settings?.rememberExpanded && record.expanded) {
+				expandedIds.push(record.id);
+			}
 
 			let occurrence = 0;
 			let position = text.indexOf(match.expression);

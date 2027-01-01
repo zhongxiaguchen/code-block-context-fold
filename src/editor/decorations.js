@@ -3,6 +3,7 @@ const { Decoration, EditorView } = require("@codemirror/view");
 const { parseParameterOptions } = require("../format/parameters");
 const { ParameterOptionsWidget } = require("../ui/options-widget");
 const { getActivePlugin, setContextRegionId, getContextRegionId } = require("../state");
+const { refreshRegionFromText } = require("./sync");
 const { t } = require("../i18n");
 
 /**
@@ -35,7 +36,8 @@ function createDecorations(regions, expandedRegionIds) {
 
 		const expanded = expandedRegionIds.has(region.id);
 		const options = parseParameterOptions(region.expression);
-		if (region.displayMode === "options" && !expanded && options.length) {
+		if (region.displayMode === "options" && options.length) {
+			// 药丸只负责展示与悬浮，不参与展开/收起；整个表达式都替换成药丸。
 			ranges.push(
 				Decoration.replace({
 					inclusive: false,
@@ -80,6 +82,7 @@ const parameterFoldField = StateField.define({
 		let changed = transaction.docChanged;
 
 		if (transaction.docChanged) {
+			const text = transaction.newDoc.toString();
 			regions = regions
 				.map((region) => ({
 					...region,
@@ -91,8 +94,12 @@ const parameterFoldField = StateField.define({
 				.filter(
 					(region) =>
 						region.labelTo > region.labelFrom &&
+						region.bracketFrom >= region.labelTo &&
 						region.bracketTo > region.bracketFrom,
-				);
+				)
+				// 展开状态下原文可直接编辑：把新文本同步回 region，
+				// 右侧的复制、切换显示方式、保存记录才不会停在旧内容上。
+				.map((region) => refreshRegionFromText(region, text));
 		}
 
 		for (const effect of transaction.effects) {
@@ -115,9 +122,13 @@ const parameterFoldField = StateField.define({
 
 			if (effect.is(toggleRegionEffect)) {
 				const regionId = effect.value;
-				if (expanded.has(regionId)) expanded.delete(regionId);
-				else expanded.add(regionId);
-				changed = true;
+				const target = regions.find((region) => region.id === regionId);
+				// 选项药丸没有展开态，不允许被批量命令或旧状态卷进展开集合
+				if (target && target.displayMode !== "options") {
+					if (expanded.has(regionId)) expanded.delete(regionId);
+					else expanded.add(regionId);
+					changed = true;
+				}
 				continue;
 			}
 
@@ -135,6 +146,9 @@ const parameterFoldField = StateField.define({
 						? { ...region, displayMode: effect.value.displayMode }
 						: region,
 				);
+				if (effect.value.displayMode === "options") {
+					expanded.delete(effect.value.regionId);
+				}
 				changed = true;
 			}
 		}
@@ -191,6 +205,15 @@ const labelClickHandler = EditorView.domEventHandlers({
 		const field = view.state.field(parameterFoldField, false);
 		const region = field?.regions.find((item) => item.id === regionId);
 		if (!region) return false;
+		// 与 createDecorations 保持一致：只有真的渲染成药丸时才拦住左键
+		const isOptionsPill =
+			Boolean(label.closest(".inline-code-fold-options")) ||
+			(region.displayMode === "options" && parseParameterOptions(region.expression).length > 0);
+		// 药丸只做展示和悬浮，左键点击不展开也不收起；编辑走右键菜单。
+		if (isOptionsPill) {
+			event.preventDefault();
+			return true;
+		}
 		const willExpand = !field?.expanded.has(regionId);
 		event.preventDefault();
 		view.dispatch({ effects: toggleRegionEffect.of(regionId) });

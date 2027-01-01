@@ -80,6 +80,7 @@ function createMocks() {
 	class EditorView {}
 	EditorView.domEventHandlers = (handlers) => handlers;
 	EditorView.decorations = { compute: (_deps, fn) => ({ compute: fn }) };
+	EditorView.updateListener = { of: (handler) => handler };
 
 	return {
 		obsidian: { Plugin, Modal, Menu, Notice, MarkdownView: class {}, TFile, PluginSettingTab, Setting },
@@ -106,6 +107,8 @@ test("构建产物能被加载并导出插件类", () => {
 			"onunload",
 			"openParameterSetup",
 			"showRegionMenu",
+			"showReadingRegionMenu",
+			"copyOption",
 			"restoreActiveView",
 			"saveRegion",
 			"removeSavedRegion",

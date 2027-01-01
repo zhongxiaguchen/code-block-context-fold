@@ -24,7 +24,9 @@ const MESSAGES = {
 		"notice.selectionInvalid": "Select a complete name[content] inside a single code block (multi-line is fine)",
 		"notice.noEditor": "This editor does not support parameter folding",
 		"notice.copied": "Copied",
+		"notice.optionCopied": "Copied option: {value}",
 		"notice.copyFailed": "Copy failed — the clipboard is not available",
+		"options.copyHint": "Right-click to copy",
 
 		"cmd.foldSelection": "Fold the selected parameter",
 		"cmd.removeAtCursor": "Remove the fold at the cursor",
@@ -35,10 +37,8 @@ const MESSAGES = {
 		"ribbon.overview": "Fold overview",
 
 		"a11y.toggle": "{label}: click to expand or collapse",
-		"a11y.optionsEditor": "{label}: hover for options, click to reveal the source",
-		"a11y.optionsReading": "{label}: hover for options, click to reveal the source",
-
-		"options.noComment": "No comment",
+		"a11y.optionsEditor": "{label}: hover for options, right-click to edit",
+		"a11y.optionsReading": "{label}: hover for options, right-click to copy",
 
 		"modal.titleEdit": "Edit parameter options",
 		"modal.titleInsert": "Insert parameter options",
@@ -121,7 +121,9 @@ const MESSAGES = {
 		"notice.selectionInvalid": "请在同一个代码块内选中完整的“参数[内容]”，支持多行",
 		"notice.noEditor": "当前编辑器不支持参数折叠",
 		"notice.copied": "已复制",
+		"notice.optionCopied": "已复制选项：{value}",
 		"notice.copyFailed": "复制失败，剪贴板不可用",
+		"options.copyHint": "右键复制",
 
 		"cmd.foldSelection": "折叠选中的参数内容",
 		"cmd.removeAtCursor": "取消光标处的参数折叠",
@@ -132,10 +134,8 @@ const MESSAGES = {
 		"ribbon.overview": "折叠总览",
 
 		"a11y.toggle": "{label}：点击展开或收起",
-		"a11y.optionsEditor": "{label}：悬浮查看选项，点击展开原文",
-		"a11y.optionsReading": "{label}：悬浮查看选项，点击展开原文",
-
-		"options.noComment": "暂无注释",
+		"a11y.optionsEditor": "{label}：悬浮查看选项，右键编辑",
+		"a11y.optionsReading": "{label}：悬浮查看选项，右键复制",
 
 		"modal.titleEdit": "编辑参数选项",
 		"modal.titleInsert": "插入参数选项",

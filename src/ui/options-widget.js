@@ -1,5 +1,6 @@
 const { WidgetType } = require("@codemirror/view");
 const { createOptionsElement } = require("./options-dom");
+const { getActivePlugin } = require("../state");
 
 /**
  * 「选项悬浮弹窗」显示方式用的内联组件。
@@ -19,8 +20,18 @@ class ParameterOptionsWidget extends WidgetType {
 		);
 	}
 
-	toDOM() {
-		return createOptionsElement(this.region);
+	toDOM(view) {
+		const dom = createOptionsElement(this.region);
+		// 直接在药丸 DOM 上监听右键：不依赖 CodeMirror 的事件分发，
+		// 也能在冒泡到 Obsidian 编辑器右键菜单之前把事件拦下来。
+		dom.addEventListener("contextmenu", (event) => {
+			const plugin = getActivePlugin();
+			if (!plugin) return;
+			event.preventDefault();
+			event.stopPropagation();
+			plugin.showRegionMenu(event, view, this.region.id);
+		});
+		return dom;
 	}
 
 	destroy(dom) {

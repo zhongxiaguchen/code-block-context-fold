@@ -1,9 +1,16 @@
 const { parseParameterOptions } = require("../format/parameters");
+const { getActivePlugin } = require("../state");
 const { t } = require("../i18n");
+const { createModifierState } = require("./panel-modifiers");
 
 /**
  * 「参数 ▾」药丸 + 选项悬浮面板的 DOM。
  * 编辑器里的 Widget 和阅读视图的后期渲染共用同一份结构，样式与交互只维护一次。
+ *
+ * 注释直接排在选项行下方（行内），悬停某一行时展开该行；指针停在面板上时
+ * 按住 Shift 或 Ctrl 展开全部注释。修饰键要从编辑器手里抢过来：只要指针在
+ * 面板内，就在 window 捕获阶段拦下键盘和 Ctrl+滚轮，避免 Shift 拖选、
+ * Ctrl+滚轮缩放之类的操作落到背后的笔记上；指针离开面板就摘掉监听。
  *
  * 面板是模块级单例：同一时刻只可能有一个面板可见，而阅读视图的 DOM 由 Obsidian
  * 直接管理、没有销毁钩子。如果每个折叠各建一个挂在 body 上的面板，笔记重新渲染时
@@ -13,6 +20,7 @@ const { t } = require("../i18n");
 let panelElement = null;
 let closeTimer = null;
 let panelOwner = null;
+let modifierState = null;
 
 const cancelClose = () => {
 	if (closeTimer) window.clearTimeout(closeTimer);
@@ -21,6 +29,7 @@ const cancelClose = () => {
 
 function closePanel() {
 	cancelClose();
+	stopWatchingModifiers();
 	if (panelElement) panelElement.remove();
 	panelOwner = null;
 }
@@ -34,41 +43,89 @@ function onWindowScroll(event) {
 	if (panelElement && !panelElement.contains(event.target)) closePanel();
 }
 
-function rowFromEvent(event) {
-	return event.target instanceof Element
-		? event.target.closest(".inline-code-fold-option")
-		: null;
-}
-
-function positionComment(row) {
-	const comment = row.querySelector(".inline-code-fold-option-comment");
-	if (!comment) return;
-	const rowRect = row.getBoundingClientRect();
-	const commentRect = comment.getBoundingClientRect();
-	const left = rowRect.right + 10 + commentRect.width <= window.innerWidth - 8
-		? rowRect.right + 10
-		: Math.max(8, rowRect.left - commentRect.width - 10);
-	comment.style.left = `${left}px`;
-	comment.style.top = `${Math.max(8, Math.min(rowRect.top, window.innerHeight - commentRect.height - 8))}px`;
-}
-
 function createOptionRow(option) {
 	const row = document.createElement("span");
 	row.className = "inline-code-fold-option";
 	row.setAttribute("role", "listitem");
 	row.setAttribute("tabindex", "0");
+	row.title = t("options.copyHint");
+	// 悬停面板里右键某个选项 = 直接复制它的值，不再弹二级菜单
+	row.addEventListener("contextmenu", (event) => {
+		event.preventDefault();
+		event.stopPropagation();
+		getActivePlugin()?.copyOption?.(option);
+	});
 
 	const value = document.createElement("span");
 	value.className = "inline-code-fold-option-value";
 	value.textContent = option.value;
 	row.appendChild(value);
 
-	const comment = document.createElement("span");
-	comment.className = "inline-code-fold-option-comment";
-	comment.textContent = option.comment || t("options.noComment");
-	row.appendChild(comment);
+	// 没有注释就不建节点：不再悬停弹「暂无注释」占位
+	if (option.comment) {
+		const comment = document.createElement("span");
+		comment.className = "inline-code-fold-option-comment";
+		comment.textContent = option.comment;
+		row.appendChild(comment);
+	}
 
 	return row;
+}
+
+/* ---------- 修饰键显示全部注释 ---------- */
+
+function swallowEvent(event) {
+	event.preventDefault();
+	event.stopImmediatePropagation();
+}
+
+function onPanelKeyDown(event) {
+	if (!modifierState) return;
+	modifierState.keyDown(event.key);
+	if (modifierState.isActive()) swallowEvent(event);
+}
+
+function onPanelKeyUp(event) {
+	if (!modifierState) return;
+	const wasActive = modifierState.isActive();
+	modifierState.keyUp(event.key);
+	if (wasActive) swallowEvent(event);
+}
+
+function onPanelWheel(event) {
+	if (!modifierState || !modifierState.isActive() || !panelElement) return;
+	event.preventDefault();
+	event.stopPropagation();
+	// 拦下 Ctrl+滚轮（缩放）与 Shift+滚轮（横向滚动），改成滚动面板自身
+	const unit =
+		event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? panelElement.clientHeight : 1;
+	panelElement.scrollTop += (event.deltaY || event.deltaX) * unit;
+}
+
+// 窗口失焦时收不到 keyup，只清状态不摘监听：指针还在面板里，回来后按修饰键仍可生效
+function onWindowBlur() {
+	if (modifierState) modifierState.reset();
+}
+
+function startWatchingModifiers(sample) {
+	if (!modifierState) {
+		modifierState = createModifierState((active) => {
+			if (panelElement) panelElement.classList.toggle("is-show-all", active);
+		});
+	}
+	window.addEventListener("keydown", onPanelKeyDown, true);
+	window.addEventListener("keyup", onPanelKeyUp, true);
+	window.addEventListener("wheel", onPanelWheel, { capture: true, passive: false });
+	window.addEventListener("blur", onWindowBlur);
+	if (sample) modifierState.sync(sample);
+}
+
+function stopWatchingModifiers() {
+	if (modifierState) modifierState.reset();
+	window.removeEventListener("keydown", onPanelKeyDown, true);
+	window.removeEventListener("keyup", onPanelKeyUp, true);
+	window.removeEventListener("wheel", onPanelWheel, true);
+	window.removeEventListener("blur", onWindowBlur);
 }
 
 function ensurePanel() {
@@ -77,20 +134,17 @@ function ensurePanel() {
 	panelElement = document.createElement("span");
 	panelElement.className = "inline-code-fold-options-panel";
 	panelElement.setAttribute("role", "list");
-	panelElement.addEventListener("mouseenter", cancelClose);
-	panelElement.addEventListener("mouseleave", scheduleClose);
+	panelElement.addEventListener("mouseenter", (event) => {
+		cancelClose();
+		startWatchingModifiers(event);
+	});
+	panelElement.addEventListener("mouseleave", () => {
+		scheduleClose();
+		stopWatchingModifiers();
+	});
 	panelElement.addEventListener("focusout", scheduleClose);
 	panelElement.addEventListener("keydown", (event) => {
 		if (event.key === "Escape") closePanel();
-	});
-	panelElement.addEventListener("mouseover", (event) => {
-		const row = rowFromEvent(event);
-		if (row) positionComment(row);
-	});
-	panelElement.addEventListener("focusin", (event) => {
-		cancelClose();
-		const row = rowFromEvent(event);
-		if (row) positionComment(row);
 	});
 	window.addEventListener("resize", closePanel);
 	window.addEventListener("scroll", onWindowScroll, true);
@@ -125,10 +179,10 @@ function showPanel(owner, region) {
  */
 function teardownOptionsPopup() {
 	closePanel();
-	if (!panelElement) return;
 	window.removeEventListener("resize", closePanel);
 	window.removeEventListener("scroll", onWindowScroll, true);
 	panelElement = null;
+	modifierState = null;
 }
 
 function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: region.label }) } = {}) {

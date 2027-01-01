@@ -38,7 +38,9 @@ function resolveReadingRegions(surface, blocks, records, { respectExpanded = tru
 
 	for (const record of records) {
 		if (!record.expression) continue;
-		if (respectExpanded && record.expanded) continue;
+		const isOptions = record.displayMode === "options";
+		// 选项药丸没有展开态，旧记录里残留的 expanded 不应让它在阅读视图消失
+		if (!isOptions && respectExpanded && record.expanded) continue;
 		const match = selectRecordCandidate(surface, record, blocks);
 		if (!match) continue;
 

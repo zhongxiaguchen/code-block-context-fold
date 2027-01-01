@@ -50,34 +50,54 @@ function replaceRangeInDom(root, start, end, widget) {
 	return true;
 }
 
-function createReadingFold(region) {
+function createReadingFold(region, handlers = {}) {
 	const wrap = document.createElement("span");
 	wrap.className = "inline-code-fold-reading";
 
 	const options = parseParameterOptions(region.expression);
-	let trigger;
-	if (region.displayMode === "options" && options.length) {
-		trigger = createOptionsElement(region, {
+	const isOptions = region.displayMode === "options" && options.length > 0;
+	if (isOptions) {
+		// 药丸只负责展示与悬浮：不绑点击展开，编辑只能在编辑视图通过右键完成。
+		const pill = createOptionsElement(region, {
 			hint: t("a11y.optionsReading", { label: region.label }),
 		});
-	} else {
-		trigger = document.createElement("span");
-		trigger.className = "inline-code-fold-label";
-		trigger.setAttribute("tabindex", "0");
-		trigger.setAttribute("role", "button");
-		trigger.textContent = region.label;
+		wrap.append(pill);
+		if (handlers.onContextMenu) {
+			pill.addEventListener("contextmenu", (event) => {
+				handlers.onContextMenu(event, region, { expanded: false });
+			});
+		}
+		return wrap;
 	}
+
+	const trigger = document.createElement("span");
+	trigger.className = "inline-code-fold-label";
+	trigger.setAttribute("tabindex", "0");
+	trigger.setAttribute("role", "button");
+	trigger.textContent = region.label;
 
 	const content = document.createElement("span");
 	content.className = "inline-code-fold-content";
 	content.hidden = true;
 	content.textContent = region.expression.slice(region.label.length);
 
+	const toggleOriginal = () => {
+		content.hidden = !content.hidden;
+	};
+
 	wrap.append(trigger, content);
 	trigger.addEventListener("click", (event) => {
 		event.preventDefault();
-		content.hidden = !content.hidden;
+		toggleOriginal();
 	});
+	if (handlers.onContextMenu) {
+		trigger.addEventListener("contextmenu", (event) => {
+			handlers.onContextMenu(event, region, {
+				expanded: !content.hidden,
+				toggleOriginal,
+			});
+		});
+	}
 
 	return wrap;
 }
@@ -86,11 +106,11 @@ function createReadingFold(region) {
  * 在已经渲染好的代码块里应用若干区间。
  * 从后往前替换，前面的偏移量就不会因为 DOM 变化而失效。
  */
-function applyReadingRegions(codeElement, regions) {
+function applyReadingRegions(codeElement, regions, handlers = {}) {
 	const ordered = [...regions].sort((left, right) => right.localFrom - left.localFrom);
 	let applied = 0;
 	for (const region of ordered) {
-		const widget = createReadingFold(region);
+		const widget = createReadingFold(region, handlers);
 		if (replaceRangeInDom(codeElement, region.localFrom, region.localFrom + region.length, widget)) {
 			applied += 1;
 		}

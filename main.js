@@ -36,7 +36,9 @@ const MESSAGES = {
 		"notice.selectionInvalid": "Select a complete name[content] inside a single code block (multi-line is fine)",
 		"notice.noEditor": "This editor does not support parameter folding",
 		"notice.copied": "Copied",
+		"notice.optionCopied": "Copied option: {value}",
 		"notice.copyFailed": "Copy failed — the clipboard is not available",
+		"options.copyHint": "Right-click to copy",
 
 		"cmd.foldSelection": "Fold the selected parameter",
 		"cmd.removeAtCursor": "Remove the fold at the cursor",
@@ -47,10 +49,8 @@ const MESSAGES = {
 		"ribbon.overview": "Fold overview",
 
 		"a11y.toggle": "{label}: click to expand or collapse",
-		"a11y.optionsEditor": "{label}: hover for options, click to reveal the source",
-		"a11y.optionsReading": "{label}: hover for options, click to reveal the source",
-
-		"options.noComment": "No comment",
+		"a11y.optionsEditor": "{label}: hover for options, right-click to edit",
+		"a11y.optionsReading": "{label}: hover for options, right-click to copy",
 
 		"modal.titleEdit": "Edit parameter options",
 		"modal.titleInsert": "Insert parameter options",
@@ -133,7 +133,9 @@ const MESSAGES = {
 		"notice.selectionInvalid": "请在同一个代码块内选中完整的“参数[内容]”，支持多行",
 		"notice.noEditor": "当前编辑器不支持参数折叠",
 		"notice.copied": "已复制",
+		"notice.optionCopied": "已复制选项：{value}",
 		"notice.copyFailed": "复制失败，剪贴板不可用",
+		"options.copyHint": "右键复制",
 
 		"cmd.foldSelection": "折叠选中的参数内容",
 		"cmd.removeAtCursor": "取消光标处的参数折叠",
@@ -144,10 +146,8 @@ const MESSAGES = {
 		"ribbon.overview": "折叠总览",
 
 		"a11y.toggle": "{label}：点击展开或收起",
-		"a11y.optionsEditor": "{label}：悬浮查看选项，点击展开原文",
-		"a11y.optionsReading": "{label}：悬浮查看选项，点击展开原文",
-
-		"options.noComment": "暂无注释",
+		"a11y.optionsEditor": "{label}：悬浮查看选项，右键编辑",
+		"a11y.optionsReading": "{label}：悬浮查看选项，右键复制",
 
 		"modal.titleEdit": "编辑参数选项",
 		"modal.titleInsert": "插入参数选项",
@@ -334,205 +334,6 @@ function serializeParameterOptions(label, options) {
 
 module.exports = { parseParameterOptions, serializeParameterOptions };
 };
-__modules["./src/ui/options-dom.js"] = function (module, exports, __require) {
-const { parseParameterOptions } = __require("./src/format/parameters.js");
-const { t } = __require("./src/i18n/index.js");
-
-/**
- * 「参数 ▾」药丸 + 选项悬浮面板的 DOM。
- * 编辑器里的 Widget 和阅读视图的后期渲染共用同一份结构，样式与交互只维护一次。
- *
- * 面板是模块级单例：同一时刻只可能有一个面板可见，而阅读视图的 DOM 由 Obsidian
- * 直接管理、没有销毁钩子。如果每个折叠各建一个挂在 body 上的面板，笔记重新渲染时
- * 那些面板会留在 body、window 监听器也会跟着累积。单例把监听器数量压成固定几个。
- */
-
-let panelElement = null;
-let closeTimer = null;
-let panelOwner = null;
-
-const cancelClose = () => {
-	if (closeTimer) window.clearTimeout(closeTimer);
-	closeTimer = null;
-};
-
-function closePanel() {
-	cancelClose();
-	if (panelElement) panelElement.remove();
-	panelOwner = null;
-}
-
-function scheduleClose() {
-	cancelClose();
-	closeTimer = window.setTimeout(closePanel, 180);
-}
-
-function onWindowScroll(event) {
-	if (panelElement && !panelElement.contains(event.target)) closePanel();
-}
-
-function rowFromEvent(event) {
-	return event.target instanceof Element
-		? event.target.closest(".inline-code-fold-option")
-		: null;
-}
-
-function positionComment(row) {
-	const comment = row.querySelector(".inline-code-fold-option-comment");
-	if (!comment) return;
-	const rowRect = row.getBoundingClientRect();
-	const commentRect = comment.getBoundingClientRect();
-	const left = rowRect.right + 10 + commentRect.width <= window.innerWidth - 8
-		? rowRect.right + 10
-		: Math.max(8, rowRect.left - commentRect.width - 10);
-	comment.style.left = `${left}px`;
-	comment.style.top = `${Math.max(8, Math.min(rowRect.top, window.innerHeight - commentRect.height - 8))}px`;
-}
-
-function createOptionRow(option) {
-	const row = document.createElement("span");
-	row.className = "inline-code-fold-option";
-	row.setAttribute("role", "listitem");
-	row.setAttribute("tabindex", "0");
-
-	const value = document.createElement("span");
-	value.className = "inline-code-fold-option-value";
-	value.textContent = option.value;
-	row.appendChild(value);
-
-	const comment = document.createElement("span");
-	comment.className = "inline-code-fold-option-comment";
-	comment.textContent = option.comment || t("options.noComment");
-	row.appendChild(comment);
-
-	return row;
-}
-
-function ensurePanel() {
-	if (panelElement) return panelElement;
-
-	panelElement = document.createElement("span");
-	panelElement.className = "inline-code-fold-options-panel";
-	panelElement.setAttribute("role", "list");
-	panelElement.addEventListener("mouseenter", cancelClose);
-	panelElement.addEventListener("mouseleave", scheduleClose);
-	panelElement.addEventListener("focusout", scheduleClose);
-	panelElement.addEventListener("keydown", (event) => {
-		if (event.key === "Escape") closePanel();
-	});
-	panelElement.addEventListener("mouseover", (event) => {
-		const row = rowFromEvent(event);
-		if (row) positionComment(row);
-	});
-	panelElement.addEventListener("focusin", (event) => {
-		cancelClose();
-		const row = rowFromEvent(event);
-		if (row) positionComment(row);
-	});
-	window.addEventListener("resize", closePanel);
-	window.addEventListener("scroll", onWindowScroll, true);
-	return panelElement;
-}
-
-function showPanel(owner, region) {
-	// 上一任挂载点已经被重新渲染掉了，先收掉，避免面板停在失效位置
-	if (panelOwner && panelOwner !== owner && !panelOwner.isConnected) closePanel();
-	cancelClose();
-
-	const panel = ensurePanel();
-	if (panelOwner !== owner) {
-		while (panel.firstChild) panel.removeChild(panel.firstChild);
-		for (const option of parseParameterOptions(region.expression)) {
-			panel.appendChild(createOptionRow(option));
-		}
-		panelOwner = owner;
-	}
-	if (!panel.isConnected) document.body.appendChild(panel);
-
-	const rect = owner.getBoundingClientRect();
-	const panelRect = panel.getBoundingClientRect();
-	panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - panelRect.width - 8))}px`;
-	panel.style.top = `${Math.max(8, rect.bottom + panelRect.height + 8 > window.innerHeight ? rect.top - panelRect.height - 6 : rect.bottom + 6)}px`;
-}
-
-/**
- * 插件卸载时调用：收掉挂在 body 上的面板，并摘掉 window 监听器。
- * 面板是模块级单例，不主动撤销的话，卸载后它仍会留在 DOM 里，
- * 那两个 window 监听也会一直指着已经作废的模块实例。
- */
-function teardownOptionsPopup() {
-	closePanel();
-	if (!panelElement) return;
-	window.removeEventListener("resize", closePanel);
-	window.removeEventListener("scroll", onWindowScroll, true);
-	panelElement = null;
-}
-
-function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: region.label }) } = {}) {
-	const root = document.createElement("span");
-	root.className = "inline-code-fold-options";
-
-	const label = document.createElement("span");
-	label.className = "inline-code-fold-label inline-code-fold-label--options";
-	label.setAttribute("data-inline-code-fold-id", region.id);
-	label.setAttribute("tabindex", "0");
-	label.setAttribute("aria-label", hint);
-	label.textContent = `${region.label} ▾`;
-	root.appendChild(label);
-
-	const open = () => showPanel(root, region);
-	root.addEventListener("mouseenter", open);
-	root.addEventListener("mouseleave", scheduleClose);
-	root.addEventListener("focusin", open);
-	root.addEventListener("focusout", scheduleClose);
-	root.addEventListener("keydown", (event) => {
-		if (event.key === "Escape") closePanel();
-	});
-	root.cleanupOptionsPopup = () => {
-		if (panelOwner === root) closePanel();
-	};
-	return root;
-}
-
-module.exports = { createOptionsElement, teardownOptionsPopup };
-};
-__modules["./src/ui/options-widget.js"] = function (module, exports, __require) {
-const { WidgetType } = require("@codemirror/view");
-const { createOptionsElement } = __require("./src/ui/options-dom.js");
-
-/**
- * 「选项悬浮弹窗」显示方式用的内联组件。
- * DOM 本身由 options-dom 提供，编辑器与阅读视图共用。
- */
-class ParameterOptionsWidget extends WidgetType {
-	constructor(region) {
-		super();
-		this.region = region;
-	}
-
-	eq(other) {
-		return (
-			this.region.id === other.region.id &&
-			this.region.label === other.region.label &&
-			this.region.expression === other.region.expression
-		);
-	}
-
-	toDOM() {
-		return createOptionsElement(this.region);
-	}
-
-	destroy(dom) {
-		dom.cleanupOptionsPopup?.();
-	}
-
-	ignoreEvent() {
-		return false;
-	}
-}
-
-module.exports = { ParameterOptionsWidget };
-};
 __modules["./src/state.js"] = function (module, exports, __require) {
 /**
  * 跨模块共享的插件级状态。
@@ -567,12 +368,359 @@ module.exports = {
 	getContextRegionId,
 };
 };
+__modules["./src/ui/panel-modifiers.js"] = function (module, exports, __require) {
+/**
+ * 选项面板「按住修饰键显示全部注释」的状态机。
+ *
+ * 只记录当前按住了哪些修饰键（Shift / Control），不碰 DOM，便于单测。
+ * `onChange` 只在「面板是否处于全部显示状态」发生翻转时触发一次，
+ * 修饰键连发、重复按下同一键都不会反复触发。
+ */
+
+const MODIFIER_KEYS = new Set(["Shift", "Control"]);
+
+function createModifierState(onChange = () => {}) {
+	const held = new Set();
+
+	const update = (mutate) => {
+		const before = held.size > 0;
+		mutate();
+		const after = held.size > 0;
+		if (before !== after) onChange(after);
+	};
+
+	return {
+		isActive: () => held.size > 0,
+
+		/** 返回该键是不是修饰键。 */
+		keyDown(key) {
+			if (!MODIFIER_KEYS.has(key)) return false;
+			update(() => held.add(key));
+			return true;
+		},
+
+		/** 返回该键是不是修饰键。 */
+		keyUp(key) {
+			if (!MODIFIER_KEYS.has(key)) return false;
+			update(() => held.delete(key));
+			return true;
+		},
+
+		/** 指针进入面板时用鼠标事件里的修饰键状态补齐（进入前已经按住的情况）。 */
+		sync(sample) {
+			update(() => {
+				if (sample?.shiftKey) held.add("Shift");
+				if (sample?.ctrlKey) held.add("Control");
+			});
+		},
+
+		reset() {
+			update(() => held.clear());
+		},
+	};
+}
+
+module.exports = { createModifierState, MODIFIER_KEYS };
+};
+__modules["./src/ui/options-dom.js"] = function (module, exports, __require) {
+const { parseParameterOptions } = __require("./src/format/parameters.js");
+const { getActivePlugin } = __require("./src/state.js");
+const { t } = __require("./src/i18n/index.js");
+const { createModifierState } = __require("./src/ui/panel-modifiers.js");
+
+/**
+ * 「参数 ▾」药丸 + 选项悬浮面板的 DOM。
+ * 编辑器里的 Widget 和阅读视图的后期渲染共用同一份结构，样式与交互只维护一次。
+ *
+ * 注释直接排在选项行下方（行内），悬停某一行时展开该行；指针停在面板上时
+ * 按住 Shift 或 Ctrl 展开全部注释。修饰键要从编辑器手里抢过来：只要指针在
+ * 面板内，就在 window 捕获阶段拦下键盘和 Ctrl+滚轮，避免 Shift 拖选、
+ * Ctrl+滚轮缩放之类的操作落到背后的笔记上；指针离开面板就摘掉监听。
+ *
+ * 面板是模块级单例：同一时刻只可能有一个面板可见，而阅读视图的 DOM 由 Obsidian
+ * 直接管理、没有销毁钩子。如果每个折叠各建一个挂在 body 上的面板，笔记重新渲染时
+ * 那些面板会留在 body、window 监听器也会跟着累积。单例把监听器数量压成固定几个。
+ */
+
+let panelElement = null;
+let closeTimer = null;
+let panelOwner = null;
+let modifierState = null;
+
+const cancelClose = () => {
+	if (closeTimer) window.clearTimeout(closeTimer);
+	closeTimer = null;
+};
+
+function closePanel() {
+	cancelClose();
+	stopWatchingModifiers();
+	if (panelElement) panelElement.remove();
+	panelOwner = null;
+}
+
+function scheduleClose() {
+	cancelClose();
+	closeTimer = window.setTimeout(closePanel, 180);
+}
+
+function onWindowScroll(event) {
+	if (panelElement && !panelElement.contains(event.target)) closePanel();
+}
+
+function createOptionRow(option) {
+	const row = document.createElement("span");
+	row.className = "inline-code-fold-option";
+	row.setAttribute("role", "listitem");
+	row.setAttribute("tabindex", "0");
+	row.title = t("options.copyHint");
+	// 悬停面板里右键某个选项 = 直接复制它的值，不再弹二级菜单
+	row.addEventListener("contextmenu", (event) => {
+		event.preventDefault();
+		event.stopPropagation();
+		getActivePlugin()?.copyOption?.(option);
+	});
+
+	const value = document.createElement("span");
+	value.className = "inline-code-fold-option-value";
+	value.textContent = option.value;
+	row.appendChild(value);
+
+	// 没有注释就不建节点：不再悬停弹「暂无注释」占位
+	if (option.comment) {
+		const comment = document.createElement("span");
+		comment.className = "inline-code-fold-option-comment";
+		comment.textContent = option.comment;
+		row.appendChild(comment);
+	}
+
+	return row;
+}
+
+/* ---------- 修饰键显示全部注释 ---------- */
+
+function swallowEvent(event) {
+	event.preventDefault();
+	event.stopImmediatePropagation();
+}
+
+function onPanelKeyDown(event) {
+	if (!modifierState) return;
+	modifierState.keyDown(event.key);
+	if (modifierState.isActive()) swallowEvent(event);
+}
+
+function onPanelKeyUp(event) {
+	if (!modifierState) return;
+	const wasActive = modifierState.isActive();
+	modifierState.keyUp(event.key);
+	if (wasActive) swallowEvent(event);
+}
+
+function onPanelWheel(event) {
+	if (!modifierState || !modifierState.isActive() || !panelElement) return;
+	event.preventDefault();
+	event.stopPropagation();
+	// 拦下 Ctrl+滚轮（缩放）与 Shift+滚轮（横向滚动），改成滚动面板自身
+	const unit =
+		event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? panelElement.clientHeight : 1;
+	panelElement.scrollTop += (event.deltaY || event.deltaX) * unit;
+}
+
+// 窗口失焦时收不到 keyup，只清状态不摘监听：指针还在面板里，回来后按修饰键仍可生效
+function onWindowBlur() {
+	if (modifierState) modifierState.reset();
+}
+
+function startWatchingModifiers(sample) {
+	if (!modifierState) {
+		modifierState = createModifierState((active) => {
+			if (panelElement) panelElement.classList.toggle("is-show-all", active);
+		});
+	}
+	window.addEventListener("keydown", onPanelKeyDown, true);
+	window.addEventListener("keyup", onPanelKeyUp, true);
+	window.addEventListener("wheel", onPanelWheel, { capture: true, passive: false });
+	window.addEventListener("blur", onWindowBlur);
+	if (sample) modifierState.sync(sample);
+}
+
+function stopWatchingModifiers() {
+	if (modifierState) modifierState.reset();
+	window.removeEventListener("keydown", onPanelKeyDown, true);
+	window.removeEventListener("keyup", onPanelKeyUp, true);
+	window.removeEventListener("wheel", onPanelWheel, true);
+	window.removeEventListener("blur", onWindowBlur);
+}
+
+function ensurePanel() {
+	if (panelElement) return panelElement;
+
+	panelElement = document.createElement("span");
+	panelElement.className = "inline-code-fold-options-panel";
+	panelElement.setAttribute("role", "list");
+	panelElement.addEventListener("mouseenter", (event) => {
+		cancelClose();
+		startWatchingModifiers(event);
+	});
+	panelElement.addEventListener("mouseleave", () => {
+		scheduleClose();
+		stopWatchingModifiers();
+	});
+	panelElement.addEventListener("focusout", scheduleClose);
+	panelElement.addEventListener("keydown", (event) => {
+		if (event.key === "Escape") closePanel();
+	});
+	window.addEventListener("resize", closePanel);
+	window.addEventListener("scroll", onWindowScroll, true);
+	return panelElement;
+}
+
+function showPanel(owner, region) {
+	// 上一任挂载点已经被重新渲染掉了，先收掉，避免面板停在失效位置
+	if (panelOwner && panelOwner !== owner && !panelOwner.isConnected) closePanel();
+	cancelClose();
+
+	const panel = ensurePanel();
+	if (panelOwner !== owner) {
+		while (panel.firstChild) panel.removeChild(panel.firstChild);
+		for (const option of parseParameterOptions(region.expression)) {
+			panel.appendChild(createOptionRow(option));
+		}
+		panelOwner = owner;
+	}
+	if (!panel.isConnected) document.body.appendChild(panel);
+
+	const rect = owner.getBoundingClientRect();
+	const panelRect = panel.getBoundingClientRect();
+	panel.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - panelRect.width - 8))}px`;
+	panel.style.top = `${Math.max(8, rect.bottom + panelRect.height + 8 > window.innerHeight ? rect.top - panelRect.height - 6 : rect.bottom + 6)}px`;
+}
+
+/**
+ * 插件卸载时调用：收掉挂在 body 上的面板，并摘掉 window 监听器。
+ * 面板是模块级单例，不主动撤销的话，卸载后它仍会留在 DOM 里，
+ * 那两个 window 监听也会一直指着已经作废的模块实例。
+ */
+function teardownOptionsPopup() {
+	closePanel();
+	window.removeEventListener("resize", closePanel);
+	window.removeEventListener("scroll", onWindowScroll, true);
+	panelElement = null;
+	modifierState = null;
+}
+
+function createOptionsElement(region, { hint = t("a11y.optionsEditor", { label: region.label }) } = {}) {
+	const root = document.createElement("span");
+	root.className = "inline-code-fold-options";
+
+	const label = document.createElement("span");
+	label.className = "inline-code-fold-label inline-code-fold-label--options";
+	label.setAttribute("data-inline-code-fold-id", region.id);
+	label.setAttribute("tabindex", "0");
+	label.setAttribute("aria-label", hint);
+	label.textContent = `${region.label} ▾`;
+	root.appendChild(label);
+
+	const open = () => showPanel(root, region);
+	root.addEventListener("mouseenter", open);
+	root.addEventListener("mouseleave", scheduleClose);
+	root.addEventListener("focusin", open);
+	root.addEventListener("focusout", scheduleClose);
+	root.addEventListener("keydown", (event) => {
+		if (event.key === "Escape") closePanel();
+	});
+	root.cleanupOptionsPopup = () => {
+		if (panelOwner === root) closePanel();
+	};
+	return root;
+}
+
+module.exports = { createOptionsElement, teardownOptionsPopup };
+};
+__modules["./src/ui/options-widget.js"] = function (module, exports, __require) {
+const { WidgetType } = require("@codemirror/view");
+const { createOptionsElement } = __require("./src/ui/options-dom.js");
+const { getActivePlugin } = __require("./src/state.js");
+
+/**
+ * 「选项悬浮弹窗」显示方式用的内联组件。
+ * DOM 本身由 options-dom 提供，编辑器与阅读视图共用。
+ */
+class ParameterOptionsWidget extends WidgetType {
+	constructor(region) {
+		super();
+		this.region = region;
+	}
+
+	eq(other) {
+		return (
+			this.region.id === other.region.id &&
+			this.region.label === other.region.label &&
+			this.region.expression === other.region.expression
+		);
+	}
+
+	toDOM(view) {
+		const dom = createOptionsElement(this.region);
+		// 直接在药丸 DOM 上监听右键：不依赖 CodeMirror 的事件分发，
+		// 也能在冒泡到 Obsidian 编辑器右键菜单之前把事件拦下来。
+		dom.addEventListener("contextmenu", (event) => {
+			const plugin = getActivePlugin();
+			if (!plugin) return;
+			event.preventDefault();
+			event.stopPropagation();
+			plugin.showRegionMenu(event, view, this.region.id);
+		});
+		return dom;
+	}
+
+	destroy(dom) {
+		dom.cleanupOptionsPopup?.();
+	}
+
+	ignoreEvent() {
+		return false;
+	}
+}
+
+module.exports = { ParameterOptionsWidget };
+};
+__modules["./src/editor/sync.js"] = function (module, exports, __require) {
+/**
+ * 编辑视图里展开普通折叠后，用户可以直接改露出来的原文。
+ * 这里负责把 region 上的 label / expression 按新的文本同步，
+ * 以及重算保存记录需要的 occurrence，纯函数便于单测。
+ */
+
+function refreshRegionFromText(region, text) {
+	const label = text.slice(region.labelFrom, region.labelTo);
+	const expression = text.slice(region.labelFrom, region.bracketTo);
+	if (region.label === label && region.expression === expression) return region;
+	return { ...region, label, expression };
+}
+
+/** 统计 expression 在 position 之前精确出现了几次（用于消除重复内容歧义）。 */
+function countOccurrencesBefore(text, expression, position) {
+	if (!expression) return 0;
+	let occurrence = 0;
+	let found = text.indexOf(expression);
+	while (found >= 0 && found < position) {
+		occurrence += 1;
+		found = text.indexOf(expression, found + expression.length);
+	}
+	return occurrence;
+}
+
+module.exports = { refreshRegionFromText, countOccurrencesBefore };
+};
 __modules["./src/editor/decorations.js"] = function (module, exports, __require) {
 const { StateEffect, StateField } = require("@codemirror/state");
 const { Decoration, EditorView } = require("@codemirror/view");
 const { parseParameterOptions } = __require("./src/format/parameters.js");
 const { ParameterOptionsWidget } = __require("./src/ui/options-widget.js");
 const { getActivePlugin, setContextRegionId, getContextRegionId } = __require("./src/state.js");
+const { refreshRegionFromText } = __require("./src/editor/sync.js");
 const { t } = __require("./src/i18n/index.js");
 
 /**
@@ -605,7 +753,8 @@ function createDecorations(regions, expandedRegionIds) {
 
 		const expanded = expandedRegionIds.has(region.id);
 		const options = parseParameterOptions(region.expression);
-		if (region.displayMode === "options" && !expanded && options.length) {
+		if (region.displayMode === "options" && options.length) {
+			// 药丸只负责展示与悬浮，不参与展开/收起；整个表达式都替换成药丸。
 			ranges.push(
 				Decoration.replace({
 					inclusive: false,
@@ -650,6 +799,7 @@ const parameterFoldField = StateField.define({
 		let changed = transaction.docChanged;
 
 		if (transaction.docChanged) {
+			const text = transaction.newDoc.toString();
 			regions = regions
 				.map((region) => ({
 					...region,
@@ -661,8 +811,12 @@ const parameterFoldField = StateField.define({
 				.filter(
 					(region) =>
 						region.labelTo > region.labelFrom &&
+						region.bracketFrom >= region.labelTo &&
 						region.bracketTo > region.bracketFrom,
-				);
+				)
+				// 展开状态下原文可直接编辑：把新文本同步回 region，
+				// 右侧的复制、切换显示方式、保存记录才不会停在旧内容上。
+				.map((region) => refreshRegionFromText(region, text));
 		}
 
 		for (const effect of transaction.effects) {
@@ -685,9 +839,13 @@ const parameterFoldField = StateField.define({
 
 			if (effect.is(toggleRegionEffect)) {
 				const regionId = effect.value;
-				if (expanded.has(regionId)) expanded.delete(regionId);
-				else expanded.add(regionId);
-				changed = true;
+				const target = regions.find((region) => region.id === regionId);
+				// 选项药丸没有展开态，不允许被批量命令或旧状态卷进展开集合
+				if (target && target.displayMode !== "options") {
+					if (expanded.has(regionId)) expanded.delete(regionId);
+					else expanded.add(regionId);
+					changed = true;
+				}
 				continue;
 			}
 
@@ -705,6 +863,9 @@ const parameterFoldField = StateField.define({
 						? { ...region, displayMode: effect.value.displayMode }
 						: region,
 				);
+				if (effect.value.displayMode === "options") {
+					expanded.delete(effect.value.regionId);
+				}
 				changed = true;
 			}
 		}
@@ -761,6 +922,15 @@ const labelClickHandler = EditorView.domEventHandlers({
 		const field = view.state.field(parameterFoldField, false);
 		const region = field?.regions.find((item) => item.id === regionId);
 		if (!region) return false;
+		// 与 createDecorations 保持一致：只有真的渲染成药丸时才拦住左键
+		const isOptionsPill =
+			Boolean(label.closest(".inline-code-fold-options")) ||
+			(region.displayMode === "options" && parseParameterOptions(region.expression).length > 0);
+		// 药丸只做展示和悬浮，左键点击不展开也不收起；编辑走右键菜单。
+		if (isOptionsPill) {
+			event.preventDefault();
+			return true;
+		}
 		const willExpand = !field?.expanded.has(regionId);
 		event.preventDefault();
 		view.dispatch({ effects: toggleRegionEffect.of(regionId) });
@@ -1795,34 +1965,54 @@ function replaceRangeInDom(root, start, end, widget) {
 	return true;
 }
 
-function createReadingFold(region) {
+function createReadingFold(region, handlers = {}) {
 	const wrap = document.createElement("span");
 	wrap.className = "inline-code-fold-reading";
 
 	const options = parseParameterOptions(region.expression);
-	let trigger;
-	if (region.displayMode === "options" && options.length) {
-		trigger = createOptionsElement(region, {
+	const isOptions = region.displayMode === "options" && options.length > 0;
+	if (isOptions) {
+		// 药丸只负责展示与悬浮：不绑点击展开，编辑只能在编辑视图通过右键完成。
+		const pill = createOptionsElement(region, {
 			hint: t("a11y.optionsReading", { label: region.label }),
 		});
-	} else {
-		trigger = document.createElement("span");
-		trigger.className = "inline-code-fold-label";
-		trigger.setAttribute("tabindex", "0");
-		trigger.setAttribute("role", "button");
-		trigger.textContent = region.label;
+		wrap.append(pill);
+		if (handlers.onContextMenu) {
+			pill.addEventListener("contextmenu", (event) => {
+				handlers.onContextMenu(event, region, { expanded: false });
+			});
+		}
+		return wrap;
 	}
+
+	const trigger = document.createElement("span");
+	trigger.className = "inline-code-fold-label";
+	trigger.setAttribute("tabindex", "0");
+	trigger.setAttribute("role", "button");
+	trigger.textContent = region.label;
 
 	const content = document.createElement("span");
 	content.className = "inline-code-fold-content";
 	content.hidden = true;
 	content.textContent = region.expression.slice(region.label.length);
 
+	const toggleOriginal = () => {
+		content.hidden = !content.hidden;
+	};
+
 	wrap.append(trigger, content);
 	trigger.addEventListener("click", (event) => {
 		event.preventDefault();
-		content.hidden = !content.hidden;
+		toggleOriginal();
 	});
+	if (handlers.onContextMenu) {
+		trigger.addEventListener("contextmenu", (event) => {
+			handlers.onContextMenu(event, region, {
+				expanded: !content.hidden,
+				toggleOriginal,
+			});
+		});
+	}
 
 	return wrap;
 }
@@ -1831,11 +2021,11 @@ function createReadingFold(region) {
  * 在已经渲染好的代码块里应用若干区间。
  * 从后往前替换，前面的偏移量就不会因为 DOM 变化而失效。
  */
-function applyReadingRegions(codeElement, regions) {
+function applyReadingRegions(codeElement, regions, handlers = {}) {
 	const ordered = [...regions].sort((left, right) => right.localFrom - left.localFrom);
 	let applied = 0;
 	for (const region of ordered) {
-		const widget = createReadingFold(region);
+		const widget = createReadingFold(region, handlers);
 		if (replaceRangeInDom(codeElement, region.localFrom, region.localFrom + region.length, widget)) {
 			applied += 1;
 		}
@@ -1886,7 +2076,9 @@ function resolveReadingRegions(surface, blocks, records, { respectExpanded = tru
 
 	for (const record of records) {
 		if (!record.expression) continue;
-		if (respectExpanded && record.expanded) continue;
+		const isOptions = record.displayMode === "options";
+		// 选项药丸没有展开态，旧记录里残留的 expanded 不应让它在阅读视图消失
+		if (!isOptions && respectExpanded && record.expanded) continue;
 		const match = selectRecordCandidate(surface, record, blocks);
 		if (!match) continue;
 
@@ -2015,6 +2207,7 @@ module.exports = {
 };
 __modules["./src/main.js"] = function (module, exports, __require) {
 const { MarkdownView, Menu, Notice, Plugin, TFile } = require("obsidian");
+const { EditorView } = require("@codemirror/view");
 
 const {
 	addRegionEffect,
@@ -2031,6 +2224,7 @@ const { parseSelectedParameter } = __require("./src/editor/selection.js");
 const { buildAnchor } = __require("./src/editor/anchor.js");
 const { selectRecordCandidate } = __require("./src/editor/recover.js");
 const { parseParameterOptions } = __require("./src/format/parameters.js");
+const { countOccurrencesBefore } = __require("./src/editor/sync.js");
 const { createRegionId } = __require("./src/util/id.js");
 const { ParameterSetupModal } = __require("./src/ui/setup-modal.js");
 const FoldSettingsTab = __require("./src/ui/settings-tab.js");
@@ -2066,14 +2260,14 @@ function displayModes() {
  * 标签上的文字没法拖选（mousedown 被拦下来，好让单击不移动光标），
  * 所以给菜单提供复制入口，省得对着屏幕抄参数名。
  */
-function copyText(text) {
+function copyText(text, message = t("notice.copied")) {
 	const clipboard = typeof navigator === "undefined" ? null : navigator.clipboard;
 	if (!clipboard?.writeText) {
 		new Notice(t("notice.copyFailed"));
 		return;
 	}
 	clipboard.writeText(text).then(
-		() => new Notice(t("notice.copied")),
+		() => new Notice(message),
 		() => new Notice(t("notice.copyFailed")),
 	);
 }
@@ -2105,7 +2299,8 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 			const region = {
 				id: existing?.id || createRegionId(),
 				filePath,
-				displayMode: this.settings?.defaultDisplayMode || "standard",
+				// 编辑已有折叠时保留它原来的显示方式；只有新建才回落到默认值
+				displayMode: existing?.displayMode || this.settings?.defaultDisplayMode || "standard",
 				label,
 				expression,
 				labelFrom,
@@ -2120,11 +2315,45 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		}).open();
 	}
 
+	/** 悬停面板里的选项行：右键即复制选项值，并用 Notice 告知。 */
+	copyOption(option) {
+		const value = String(option?.value ?? "");
+		if (!value) return;
+		copyText(value, t("notice.optionCopied", { value }));
+	}
+
+	/**
+	 * 阅读视图里右键标签：只放复制类操作和原文显隐。
+	 * 编辑选项、切换显示方式那些要改动笔记或记录，留在编辑视图。
+	 */
+	showReadingRegionMenu(event, region, actions) {
+		event.preventDefault();
+		event.stopPropagation();
+		const menu = new Menu(this.app);
+		menu.addItem((item) => item
+			.setTitle(t("menu.copyLabel"))
+			.setIcon("copy")
+			.onClick(() => copyText(region.label)));
+		menu.addItem((item) => item
+			.setTitle(t("menu.copyExpression"))
+			.setIcon("copy")
+			.onClick(() => copyText(region.expression)));
+		if (actions?.toggleOriginal) {
+			const expanded = Boolean(actions.expanded);
+			menu.addItem((item) => item
+				.setTitle(expanded ? t("menu.collapse") : t("menu.expand"))
+				.setIcon(expanded ? "fold-vertical" : "unfold-vertical")
+				.onClick(() => actions.toggleOriginal()));
+		}
+		menu.showAtMouseEvent(event);
+	}
+
 	showRegionMenu(event, editorView, regionId) {
 		const field = editorView.state.field(parameterFoldField, false);
 		const region = field?.regions.find((item) => item.id === regionId);
 		if (!region) return;
 		const expanded = field.expanded.has(regionId);
+		const isOptions = region.displayMode === "options";
 		const menu = new Menu(this.app);
 		menu.addItem((item) => item.setTitle(t("menu.insertOptions")).setIcon("plus").onClick(() => {
 			const view = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -2134,13 +2363,15 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 			const view = this.app.workspace.getActiveViewOfType(MarkdownView);
 			if (view?.editor?.cm === editorView) this.openParameterSetup(view.editor, region);
 		}));
-		menu.addItem((item) => item
-			.setTitle(expanded ? t("menu.collapse") : t("menu.expand"))
-			.setIcon(expanded ? "fold-vertical" : "unfold-vertical")
-			.onClick(() => {
-				editorView.dispatch({ effects: toggleRegionEffect.of(regionId) });
-				void this.setRegionExpanded(region.filePath, regionId, !expanded);
-			}));
+		if (!isOptions) {
+			menu.addItem((item) => item
+				.setTitle(expanded ? t("menu.collapse") : t("menu.expand"))
+				.setIcon(expanded ? "fold-vertical" : "unfold-vertical")
+				.onClick(() => {
+					editorView.dispatch({ effects: toggleRegionEffect.of(regionId) });
+					void this.setRegionExpanded(region.filePath, regionId, !expanded);
+				}));
+		}
 		menu.addItem((item) => item
 			.setTitle(t("menu.copyLabel"))
 			.setIcon("copy")
@@ -2174,6 +2405,7 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 	async onload() {
 		setActivePlugin(this);
 		this.readingSourceCache = new Map();
+		this.persistTimer = null;
 		this.savedData = Object.assign(
 			{ schemaVersion: DATA_SCHEMA_VERSION, foldsByFile: {} },
 			(await this.loadData()) || {},
@@ -2186,7 +2418,11 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		this.addRibbonIcon("list", t("ribbon.overview"), () => {
 			new FoldOverviewModal(this.app, this).open();
 		});
-		this.registerEditorExtension([parameterFoldField, labelClickHandler]);
+		this.registerEditorExtension([
+			parameterFoldField,
+			labelClickHandler,
+			EditorView.updateListener.of((update) => this.handleEditorUpdate(update)),
+		]);
 		// 阅读视图：把保存的记录按锚点投影到渲染后的代码块上，与编辑视图同一套匹配
 		this.registerMarkdownPostProcessor(async (element, context) => {
 			if (!this.settings.readingView) return;
@@ -2209,7 +2445,12 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 				if (!block || used.has(block.index)) continue;
 				used.add(block.index);
 				const forBlock = regions.filter((region) => region.blockIndex === block.index);
-				if (forBlock.length) applyReadingRegions(code, forBlock);
+				if (forBlock.length) {
+					applyReadingRegions(code, forBlock, {
+						onContextMenu: (event, region, actions) =>
+							this.showReadingRegionMenu(event, region, actions),
+					});
+				}
 			}
 		});
 		this.app.workspace.onLayoutReady(() => this.restoreActiveView());
@@ -2251,22 +2492,24 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 						.setIcon("pencil")
 						.setSection("action")
 						.onClick(() => this.openParameterSetup(editor, registered.region)));
-					menu.addItem((item) =>
-						item
-							.setTitle(registered.expanded ? t("menu.collapse") : t("menu.expand"))
-							.setIcon(registered.expanded ? "fold-vertical" : "unfold-vertical")
-							.setSection("action")
-							.onClick(() => {
-								registered.editorView.dispatch({
-									effects: toggleRegionEffect.of(registered.region.id),
-								});
-								this.setRegionExpanded(
-									registered.region.filePath,
-									registered.region.id,
-									!registered.expanded,
-								);
-							}),
-					);
+					if (registered.region.displayMode !== "options") {
+						menu.addItem((item) =>
+							item
+								.setTitle(registered.expanded ? t("menu.collapse") : t("menu.expand"))
+								.setIcon(registered.expanded ? "fold-vertical" : "unfold-vertical")
+								.setSection("action")
+								.onClick(() => {
+									registered.editorView.dispatch({
+										effects: toggleRegionEffect.of(registered.region.id),
+									});
+									this.setRegionExpanded(
+										registered.region.filePath,
+										registered.region.id,
+										!registered.expanded,
+									);
+								}),
+						);
+					}
 					for (const mode of displayModes()) {
 						const current = registered.region.displayMode === mode.value;
 						menu.addItem((item) => {
@@ -2450,6 +2693,64 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 	onunload() {
 		if (getActivePlugin() === this) setActivePlugin(null);
 		teardownOptionsPopup();
+		if (this.persistTimer) {
+			window.clearTimeout(this.persistTimer);
+			this.persistTimer = null;
+			void this.saveData(this.savedData);
+		}
+	}
+
+	clearPendingPersist() {
+		if (this.persistTimer) {
+			window.clearTimeout(this.persistTimer);
+			this.persistTimer = null;
+		}
+	}
+
+	persistSoon() {
+		this.clearPendingPersist();
+		this.persistTimer = window.setTimeout(() => {
+			this.persistTimer = null;
+			void this.saveData(this.savedData);
+		}, 300);
+	}
+
+	/**
+	 * 普通折叠展开后，原文就是可编辑的文档文本。字段更新时 region 已重新取词，
+	 * 这里把变化同步进 data.json 的记录（表达式、锚点、重复序号），
+	 * 这样折叠回去、切阅读视图或重新打开笔记时用的都是修改后的内容。
+	 */
+	handleEditorUpdate(update) {
+		if (!update.docChanged) return;
+		const field = update.state.field(parameterFoldField, false);
+		if (!field?.regions?.length) return;
+		const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+		if (!view?.file || view.editor?.cm !== update.view) return;
+		const records = this.savedData.foldsByFile[view.file.path];
+		if (!records?.length) return;
+
+		const text = update.state.doc.toString();
+		const surface = createTextSurface(text);
+		const blocks = listCodeBlocks(surface);
+		let dirty = false;
+		for (const region of field.regions) {
+			const record = records.find((item) => item.id === region.id);
+			if (!record) continue;
+			const occurrence = countOccurrencesBefore(text, region.expression, region.labelFrom);
+			const nextAnchor = buildAnchor(surface, region, blocks);
+			if (
+				record.expression === region.expression &&
+				record.occurrence === occurrence &&
+				JSON.stringify(record.anchor) === JSON.stringify(nextAnchor)
+			) {
+				continue;
+			}
+			record.expression = region.expression;
+			record.occurrence = occurrence;
+			record.anchor = nextAnchor;
+			dirty = true;
+		}
+		if (dirty) this.persistSoon();
 	}
 
 	async saveRegion(editor, region) {
@@ -2489,7 +2790,9 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 	bulkToggle(editor, target, checking) {
 		const field = editor?.cm?.state.field(parameterFoldField, false);
 		if (!field) return false;
-		const pending = regionsToToggle(field.regions, field.expanded, target);
+		// 选项药丸没有展开态，不参与「全部展开 / 全部收起」
+		const toggleable = field.regions.filter((region) => region.displayMode !== "options");
+		const pending = regionsToToggle(toggleable, field.expanded, target);
 		if (checking) return pending.length > 0;
 		if (!pending.length) return false;
 		editor.cm.dispatch({
@@ -2513,12 +2816,22 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 
 	async setRegionExpanded(filePath, regionId, expanded) {
 		if (!filePath) return;
+		const remember = Boolean(this.settings?.rememberExpanded);
+		const pendingSync = this.persistTimer !== null;
 		// 默认不记忆展开状态：点开只是当次阅读方便，不该让笔记的可见内容依赖 data.json。
-		if (!this.settings?.rememberExpanded) return;
+		// 但若刚编辑过展开的原文，收起时至少把尚未落盘的修改一起写下去。
+		if (!remember) {
+			if (!pendingSync) return;
+			this.clearPendingPersist();
+			await this.saveData(this.savedData);
+			return;
+		}
 		const records = this.savedData.foldsByFile[filePath] || [];
 		const record = records.find((item) => item.id === regionId);
-		if (!record) return;
-		record.expanded = expanded;
+		const changed = Boolean(record && record.expanded !== expanded);
+		if (record) record.expanded = expanded;
+		if (!changed && !pendingSync) return;
+		this.clearPendingPersist();
 		await this.saveData(this.savedData);
 	}
 
@@ -2527,9 +2840,26 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 		if (displayMode !== "standard" && displayMode !== "options") return;
 		const records = this.savedData.foldsByFile[filePath] || [];
 		const record = records.find((item) => item.id === regionId);
-		if (!record || record.displayMode === displayMode) return;
-		record.displayMode = displayMode;
+		if (!record) return;
+		let changed = false;
+		if (record.displayMode !== displayMode) {
+			record.displayMode = displayMode;
+			changed = true;
+		}
+		// 选项药丸没有展开态，切过去时把旧的展开记录清掉，之后切回普通折叠也不会莫名展开
+		if (displayMode === "options" && record.expanded) {
+			record.expanded = false;
+			changed = true;
+		}
+		if (!changed) return;
 		await this.saveData(this.savedData);
+		// 同篇笔记可能同时在分屏里开着阅读视图：主动重渲染，避免还停在旧显示方式
+		for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+			const view = leaf.view;
+			if (view?.file?.path !== filePath) continue;
+			if (typeof view.getMode === "function" && view.getMode() !== "preview") continue;
+			view.previewMode?.rerender?.(true);
+		}
 	}
 
 	async removeSavedRegion(filePath, regionId) {
@@ -2572,7 +2902,14 @@ module.exports = class CodeParameterFoldPlugin extends Plugin {
 				bracketTo: match.position + match.expression.length,
 			};
 			regions.push(region);
-			if (this.settings?.rememberExpanded && record.expanded) expandedIds.push(record.id);
+			const isOptions = record.displayMode === "options";
+			if (isOptions && record.expanded) {
+				record.expanded = false;
+				recordsChanged = true;
+			}
+			if (!isOptions && this.settings?.rememberExpanded && record.expanded) {
+				expandedIds.push(record.id);
+			}
 
 			let occurrence = 0;
 			let position = text.indexOf(match.expression);

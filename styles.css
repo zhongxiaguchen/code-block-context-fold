@@ -30,6 +30,7 @@
   border: 1px solid color-mix(in srgb, var(--text-accent) 40%, transparent);
   border-radius: 5px;
   background: color-mix(in srgb, var(--text-accent) 10%, transparent);
+  cursor: default;
   text-decoration: none;
 }
 
@@ -55,6 +56,7 @@
   white-space: nowrap;
   max-height: 60vh;
   overflow-y: auto;
+  user-select: none;
 }
 
 .inline-code-fold-option {
@@ -72,24 +74,18 @@
 }
 
 .inline-code-fold-option-comment {
-  position: fixed;
-  z-index: 1001;
-  top: 0;
-  left: calc(100% + 10px);
   display: none;
-  width: max-content;
-  max-width: min(360px, 55vw);
-  padding: 6px 8px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 7px;
-  background: var(--background-secondary);
-  box-shadow: var(--shadow-s);
-  color: var(--text-normal);
-  white-space: normal;
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 0.92em;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .inline-code-fold-option:hover > .inline-code-fold-option-comment,
-.inline-code-fold-option:focus > .inline-code-fold-option-comment {
+.inline-code-fold-option:focus > .inline-code-fold-option-comment,
+.inline-code-fold-options-panel.is-show-all .inline-code-fold-option-comment {
   display: block;
 }
 
@@ -117,10 +113,6 @@
   justify-content: flex-end;
   gap: 10px;
   margin-top: 18px;
-}
-
-.inline-code-fold-option-comment {
-  white-space: pre-wrap;
 }
 
 /* 阅读视图与导出：折叠标签 + 藏在后面的原文 */

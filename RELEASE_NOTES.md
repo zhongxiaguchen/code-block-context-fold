@@ -1,5 +1,15 @@
 Fold `name[options]` inside code blocks into a clickable tag — expand it when you need the details, or switch to a hover popup that lists every option with its comment.
 
+## 3.7.0 变更
+
+- **选项注释改为行内显示**：悬停某个选项时，注释直接展开在该行下方，不再是贴在右侧的浮层；没有注释的选项不再弹出「暂无注释」。
+- **按住 `Shift` 或 `Ctrl` 一次展开全部注释**：指针停在选项面板上时生效，松开或移出面板即收起。按住期间的字符输入、方向键、选区与滚轮不会落到背后的笔记上；但 Obsidian 自身的命令快捷键（如 `Ctrl+P`）仍可能先触发。
+- **阅读视图新增右键菜单**：右键标签或 `参数 ▾` 药丸可「复制标签名」「复制完整表达式」；普通折叠还可「展开 / 收起原文」，不必切回编辑视图；编辑选项与切换显示方式仍只在编辑视图。
+- **选项药丸不可点击**：`参数 ▾` 只负责展示与悬浮，点击不会展开或退回文本折叠；编辑内容只能通过右键菜单。普通折叠仍可点击展开，展开后可直接修改原文，收起时会同步更新折叠记录。
+- **普通折叠展开后可改原文并同步记录**：展开后直接修改露出来的 `name[...]`，表达式、锚点与重复序号会同步写回 `data.json`，收起、切阅读视图或重开后都用修改后的内容。
+- **选项行右键即复制**：悬停出选项面板后，在任意选项行上右键直接复制该选项的值，并弹出「已复制选项」提示。
+- **修复**：在参数选项弹窗里修改并保存已有折叠后，显示方式不再被重置回默认值（`options` 模式仍保持药丸）。
+
 ## 3.6.2 变更
 
 自 3.4.2 以来：
@@ -10,7 +20,6 @@ Fold `name[options]` inside code blocks into a clickable tag — expand it when 
 - **「记住展开状态」默认开启**：展开状态写进 `data.json`，重开笔记仍是展开的；可在设置里关闭。
 - **修复**：笔记里两个内容完全相同的代码块，第二个此前在阅读视图永远不折叠。
 - **修复**：阅读视图的悬浮面板此前会在每次重渲染后残留一份，连 window 监听一起累积。
-- **修复**：`options` 模式在编辑视图里点击标签毫无反应，现在与阅读视图一致：单击展开原文。
 - **修复**：折叠总览删除记录时只处理当前分屏，左右分屏的另一边装饰不消失。
 - `minAppVersion` 上调至 **1.4.0**（样式用了 `color-mix()`）。
 
@@ -18,8 +27,8 @@ Fold `name[options]` inside code blocks into a clickable tag — expand it when 
 
 ## 两种显示方式
 
-- **普通折叠**：`Cull 选项[back/Front/Off]` 只显示带下划线的 `Cull 选项`，`[内容]` 收起来，点一下展开。
-- **选项悬浮弹窗**：折叠成药丸状的 `Cull 选项 ▾`，悬停浮出选项列表，再移到某个选项上浮出它的注释。
+- **普通折叠**：`Cull 选项[back/Front/Off]` 只显示带下划线的 `Cull 选项`，`[内容]` 收起来，点一下展开；展开后可直接编辑原文，收起时同步回记录。
+- **选项悬浮弹窗**：折叠成药丸状的 `Cull 选项 ▾`，悬停浮出选项列表，移到某个选项上在该行下方展开它的注释；按住 `Shift` 或 `Ctrl` 可一次展开全部注释。药丸不可点击展开，只能右键编辑。
 
 ## 选项格式
 
@@ -45,7 +54,7 @@ Fold `name[options]` inside code blocks into a clickable tag — expand it when 
 
 ## 安装
 
-1. 下载 `manifest.json`、`main.js`、`styles.css`（或 `code-block-context-fold-3.6.2.zip` 解压）。
+1. 下载 `manifest.json`、`main.js`、`styles.css`（或 `code-block-context-fold-3.7.0.zip` 解压）。
 2. 放到 `<你的库>/.obsidian/plugins/code-block-context-fold/`，三个文件平铺，不要多套一层文件夹。
 3. 设置 → 第三方插件 → 关闭安全模式 → 刷新 → 启用 **Code Block Parameter Fold**。
 
